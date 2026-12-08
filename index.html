@@ -20,19 +20,28 @@
   </header>
 
   <div class="dock" role="toolbar" aria-label="Board and clock">
-    <div class="seg" role="group" aria-label="Board">
-      <button type="button" data-board="pi4" aria-pressed="true">Pi 4</button>
-      <button type="button" data-board="pi5" aria-pressed="false">Pi 5</button>
+    <div class="dock-group">
+      <span class="dock-label" id="lbl-board">Board</span>
+      <div class="seg" role="group" aria-labelledby="lbl-board">
+        <button type="button" data-board="pi4" aria-pressed="true">Pi 4</button>
+        <button type="button" data-board="pi5" aria-pressed="false">Pi 5</button>
+      </div>
     </div>
-    <div class="seg" role="group" aria-label="Weight format">
-      <button type="button" id="fmt-q4" data-quant="Q4_0" aria-pressed="true">Q4_0</button>
-      <button type="button" id="fmt-q8" data-quant="Q8_0" aria-pressed="false">Q8_0</button>
+    <div class="dock-group">
+      <span class="dock-label" id="lbl-weights">Weights</span>
+      <div class="seg" role="group" aria-labelledby="lbl-weights">
+        <button type="button" id="fmt-q4" data-quant="Q4_0" aria-pressed="true" title="Q4_0">4-bit</button>
+        <button type="button" id="fmt-q8" data-quant="Q8_0" aria-pressed="false" title="Q8_0">8-bit</button>
+      </div>
     </div>
-    <div class="seg" role="group" aria-label="Thread count">
-      <button type="button" data-threads="1" aria-pressed="false">1</button>
-      <button type="button" data-threads="2" aria-pressed="false">2</button>
-      <button type="button" data-threads="3" aria-pressed="false">3</button>
-      <button type="button" data-threads="4" aria-pressed="true">4</button>
+    <div class="dock-group">
+      <span class="dock-label" id="lbl-threads">Threads</span>
+      <div class="seg" role="group" aria-labelledby="lbl-threads">
+        <button type="button" data-threads="1" aria-pressed="false">1</button>
+        <button type="button" data-threads="2" aria-pressed="false">2</button>
+        <button type="button" data-threads="3" aria-pressed="false">3</button>
+        <button type="button" data-threads="4" aria-pressed="true">4</button>
+      </div>
     </div>
     <label class="clock">
       <span id="clock-label">Pi 4 core clock</span>
@@ -53,7 +62,7 @@
           <article class="tour" id="tour" aria-live="polite">
             <p class="tour-count"><span id="tour-count">Step 1 of 9</span><span class="tour-dots" id="tour-dots" aria-hidden="true"></span></p>
             <h2 id="tour-title">One token, one full read</h2>
-            <p class="tour-setup" id="tour-setup">Pi 4 · 4-bit (Q4_0) · 4 cores · 0.6 GHz</p>
+            <p class="tour-setup" id="tour-setup">Pi 4 · 4-bit (Q4_0) · 4 threads · 0.6 GHz</p>
             <p id="tour-text"></p>
             <p class="tour-off" id="tour-off" hidden>You changed the settings, so this text no longer matches the machine. Replay puts the step back.</p>
             <div class="tour-nav">
@@ -98,9 +107,10 @@
         <p class="walls-step" id="walls-step"></p>
         <div class="walls-head">
           <h3 class="card-title">Two walls: the CPU and the memory <span class="tag" id="roof-tag">measured + modelled</span></h3>
-          <p class="fine walls-lede">Every token needs both: the cores must compute it, and the RAM must deliver all the weights. Change the clock, the cores, the format or a what-if, and watch which wall decode hits.</p>
+          <p class="fine walls-lede">Every token needs both: the cores must do the arithmetic, and the RAM must deliver all the weights. The slower of the two is the wall the speed runs into. Change the clock, the threads, the weights or a what-if, and watch which wall it is.</p>
         </div>
-        <svg id="roof-chart" role="img" aria-labelledby="roof-summary"></svg>
+        <div class="chart-scroll"><svg id="roof-chart" role="img" aria-labelledby="roof-summary"></svg></div>
+        <p class="fine rotate-hint">Swipe the chart sideways to see all of it.</p>
         <p class="fine" id="roof-summary"></p>
         <details class="source">
           <summary>How the walls are computed</summary>

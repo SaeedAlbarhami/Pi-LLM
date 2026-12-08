@@ -119,6 +119,8 @@ a:hover { color: var(--ink); }
   border-radius: 14px;
   backdrop-filter: blur(10px);
 }
+.dock-group { display: flex; align-items: center; gap: 0.45rem; }
+.dock-label { font-size: 0.85rem; color: var(--muted); }
 .seg { display: flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
 .seg button {
   font: inherit;
@@ -358,6 +360,9 @@ h3 { font-size: 1.7rem; margin: 0 0 0.4rem; }
   .rig-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
   #rig { min-width: 660px; }
   .rotate-hint { display: block; }
+  .dock { position: static; }
+  .chart-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  #roof-chart { min-width: 820px; }
 }
 @media (max-width: 640px) {
   .output { flex-wrap: wrap; }
@@ -413,6 +418,6 @@ h3 { font-size: 1.7rem; margin: 0 0 0.4rem; }
 .wall-hit { fill: none; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
 .wall-hit.compute { stroke: var(--compute); }
 .wall-hit.memory { stroke: var(--memory); }
-.wall-callout { font: 600 14px var(--sans); }
+.wall-callout { font: 600 14px var(--sans); paint-order: stroke; stroke: var(--bg-raise); stroke-width: 5px; stroke-linejoin: round; }
 .wall-callout.compute { fill: var(--compute); }
 .wall-callout.memory { fill: var(--memory); }
