@@ -44,7 +44,7 @@
   <main>
     <section class="machine" id="machine" aria-labelledby="machine-title">
       <div class="machine-head">
-        <p class="kicker" id="hero-kicker">01 · The machine · Raspberry Pi 4 · Qwen3-1.7B · llama.cpp</p>
+        <p class="kicker" id="hero-kicker">The machine · Raspberry Pi 4 · Qwen3-1.7B · llama.cpp</p>
         <h1 id="machine-title">What limits LLM inference on a Raspberry Pi?</h1>
       </div>
 
@@ -93,6 +93,7 @@
       </div>
 
       <div class="chart-card walls" id="walls">
+        <p class="walls-step" id="walls-step"></p>
         <div class="walls-head">
           <h3 class="card-title">Two walls: the CPU and the memory <span class="tag" id="roof-tag">measured + modelled</span></h3>
           <p class="fine walls-lede">Every token needs both: the cores must compute it, and the RAM must deliver all the weights. Change the clock, the cores, the format or a what-if, and watch which wall decode hits.</p>

@@ -582,13 +582,16 @@
     const zones = knee == null
       ? [{ from: fMin, to: fMax, cpu: pts[0].cpuLow }]
       : [{ from: fMin, to: knee, cpu: pts[0].cpuLow }, { from: knee, to: fMax, cpu: !pts[0].cpuLow }];
+    // The paper states the bound for the Pi 4 at four threads (Q4_0 either side of the knee, Q8_0 throughout); any
+    // other zone is the model's reading, and the label says so.
+    const zoneSource = onPi5() ? " (post hoc model)" : m.whatif || t !== 4 ? " (model)" : "";
     zones.forEach((zone) => {
       const x0 = xOf(zone.from);
       const x1 = xOf(zone.to);
       const cls = zone.cpu ? "compute" : "memory";
       el("rect", { x: x0, y: pad.t, width: x1 - x0, height: plotB - pad.t, class: "wall-zone " + cls }, svg);
-      const name = zone.cpu ? "CPU-bound" : "Memory-bound";
-      if (x1 - x0 > 110) label(svg, (x0 + x1) / 2, pad.t - 12, "wall-zone-label " + cls, knee == null ? name + " at every clock" : name, "middle");
+      const text = (zone.cpu ? "CPU-bound" : "Memory-bound") + (knee == null ? " at every clock" : "") + zoneSource;
+      if (x1 - x0 > text.length * 9 + 10) label(svg, (x0 + x1) / 2, pad.t - 12, "wall-zone-label " + cls, text, "middle");
     });
 
     for (let v = 0; v <= yMax; v += yStep) {
@@ -691,7 +694,7 @@
     const m = machine();
     current = m;
     const b = boardInfo();
-    $("hero-kicker").textContent = "01 · The machine · " + b.name + " · " + data.meta.model_name + " · " + data.meta.runtime;
+    $("hero-kicker").textContent = "The machine · " + b.name + " · " + data.meta.model_name + " · " + data.meta.runtime;
     const lamp = $("lamp");
     lamp.className = "lamp " + m.bound;
     lamp.textContent = onPi5()
@@ -911,6 +914,8 @@
     const step = STEPS[tour.index];
     $("tour-count").textContent = "Step " + (tour.index + 1) + " of " + STEPS.length;
     $("tour-title").textContent = step.title;
+    $("walls-step").textContent = "Step " + (tour.index + 1) + " of " + STEPS.length + " \u00b7 " + step.title;
+    $("walls-step").hidden = tour.off;
     $("tour-text").textContent = step.text();
     const dots = $("tour-dots");
     dots.replaceChildren();
@@ -1042,7 +1047,7 @@
     $("tour-prev").addEventListener("click", prevStep);
     $("tour-replay").addEventListener("click", () => runStep(tour.index));
     document.addEventListener("keydown", (event) => {
-      if (event.target.matches("input, textarea, select")) return;
+      if (event.target instanceof Element && event.target.matches("input, textarea, select")) return;
       if (event.metaKey || event.ctrlKey || event.altKey) return;
       const key = event.key;
       if (anim.inView && (key === "PageDown" || key === "n" || key === "N")) {
