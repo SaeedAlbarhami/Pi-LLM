@@ -1,0 +1,1312 @@
+{
+ "paper": {
+  "fvDateMain": "2026-11-17 03:14 UTC",
+  "fvDateFb": "2026-11-18 16:02 UTC",
+  "fvDatePf": "2026-11-19 19:10 UTC",
+  "fvBasePred": "6.81",
+  "fvBaseMeas": "11.75",
+  "fvMainCells": "32",
+  "fvMainBias": "39.4",
+  "pfHeldThreads": "8.3",
+  "pfHeldSize": "4.9",
+  "pfHeldRepeat": "3.5",
+  "pfRbMean": "2.9",
+  "pfRbMax": "9.0",
+  "pfRbSAll": "3.1",
+  "pfRbBestPredQfour": "4",
+  "pfRbBestPredQeight": "3",
+  "pfRbRatioLo": "0.80",
+  "pfRbRatioHi": "1.05",
+  "pfBestTQfour": "3",
+  "pfBestTQeight": "2",
+  "pfBestGainQfour": "7",
+  "pfBestGainQeight": "11",
+  "pfPassiveLossQfour": "6.0",
+  "pfDefaultLossQfour": "6.1",
+  "pfInvolThree": "48",
+  "pfInvolFour": "188",
+  "pfBatchQeight": "4.2",
+  "pfBatchQfour": "2.3",
+  "pfGreedy": "80 of 80",
+  "pfQdraftRule": "10 of 10",
+  "pfQdraftWins": "8 of 10",
+  "pfQdraftMAE": "4.9",
+  "pfRuleCorrect": "38 of 40",
+  "pfSpecBest": "1.72",
+  "fvFbMean": "3.5",
+  "fvFbMax": "6.9",
+  "pfKneeQfour": "0.97",
+  "pfSdotGain": "3",
+  "pfDramGain": "70",
+  "fvPhBothAll": "2.6"
+ },
+ "meta": {
+  "title": "What limits LLM inference on a Raspberry Pi?",
+  "authors": [
+   "Muhammad Khan",
+   "Rami Moustafa",
+   "Saeed Thabit"
+  ],
+  "affiliation": "United Arab Emirates University",
+  "model_name": "Qwen3-1.7B",
+  "runtime": "llama.cpp",
+  "knee_mhz": {
+   "Q4_0": 970.0,
+   "Q8_0": 430.0
+  },
+  "bytes_ratio": 1.8884338949781927,
+  "model_params": {
+   "epsilon": 0.9876244783614263,
+   "eta": 0.9392943639566729,
+   "omega": 0.8359999213478108
+  },
+  "held_out_max_abs_pct": 8.322502024290632,
+  "held_out_cells": 9,
+  "weight_gb": {
+   "Q4_0": 0.968249344,
+   "Q8_0": 1.82847488
+  },
+  "l2_reads_per_token": {
+   "Q4_0": 1.019363092213294,
+   "Q8_0": 1.011972157546585
+  },
+  "boards": {
+   "pi4": {
+    "name": "Raspberry Pi 4",
+    "cpu": "4\u00d7 Cortex-A72",
+    "dram": "LPDDR4-3200",
+    "ram_gb": 8,
+    "cache": "1 MB L2, shared",
+    "cache_label": "1 MB L2"
+   },
+   "pi5": {
+    "name": "Raspberry Pi 5",
+    "cpu": "4\u00d7 Cortex-A76",
+    "dram": "LPDDR4X-4267",
+    "ram_gb": 8,
+    "cache": "512 KB L2 per core, 2 MB L3",
+    "cache_label": "2 MB L3"
+   }
+  }
+ },
+ "h1": [
+  {
+   "quant": "Q4_0",
+   "f_mhz": 600,
+   "n": 5,
+   "median": 1.959048,
+   "q1": 1.946077,
+   "q3": 1.977377,
+   "min": 1.935138,
+   "max": 1.97956,
+   "iqr": 0.031299999999999883,
+   "eff_GBps": 1.8968469408645119,
+   "speedup_q4_over_q8": 1.410995991832413,
+   "bytes_ratio": 1.8884338949781927,
+   "model_tok_s": 2.0064171802048563,
+   "compute_tok_s": 2.2273162404896603,
+   "memory_tok_s": 3.3178237342221393
+  },
+  {
+   "quant": "Q4_0",
+   "f_mhz": 700,
+   "n": 5,
+   "median": 2.307679,
+   "q1": 2.30747,
+   "q3": 2.30818,
+   "min": 2.161299,
+   "max": 2.310534,
+   "iqr": 0.0007100000000002105,
+   "eff_GBps": 2.2344086779125756,
+   "speedup_q4_over_q8": 1.5041559064582106,
+   "bytes_ratio": 1.8884338949781927,
+   "model_tok_s": 2.3088587192447414,
+   "compute_tok_s": 2.598535613904604,
+   "memory_tok_s": 3.396692501098037
+  },
+  {
+   "quant": "Q4_0",
+   "f_mhz": 800,
+   "n": 5,
+   "median": 2.624417,
+   "q1": 2.622674,
+   "q3": 2.626116,
+   "min": 2.617103,
+   "max": 2.629241,
+   "iqr": 0.003442000000000167,
+   "eff_GBps": 2.541090038632448,
+   "speedup_q4_over_q8": 1.6036591103794766,
+   "bytes_ratio": 1.8884338949781927,
+   "model_tok_s": 2.6047448575208576,
+   "compute_tok_s": 2.969754987319548,
+   "memory_tok_s": 3.4755612679739363
+  },
+  {
+   "quant": "Q4_0",
+   "f_mhz": 900,
+   "n": 5,
+   "median": 2.950074,
+   "q1": 2.943936,
+   "q3": 2.951415,
+   "min": 2.940714,
+   "max": 2.964768,
+   "iqr": 0.007479000000000013,
+   "eff_GBps": 2.8564072152514557,
+   "speedup_q4_over_q8": 1.7407719274228428,
+   "bytes_ratio": 1.8884338949781927,
+   "model_tok_s": 2.8947455348442346,
+   "compute_tok_s": 3.3409743607344913,
+   "memory_tok_s": 3.554430034849835
+  },
+  {
+   "quant": "Q4_0",
+   "f_mhz": 1000,
+   "n": 5,
+   "median": 3.163958,
+   "q1": 3.15785,
+   "q3": 3.199543,
+   "min": 3.147109,
+   "max": 3.215618,
+   "iqr": 0.04169299999999998,
+   "eff_GBps": 3.063500257943552,
+   "speedup_q4_over_q8": 1.8038261690533663,
+   "bytes_ratio": 1.8884338949781927,
+   "model_tok_s": 3.1307652694315675,
+   "compute_tok_s": 3.712193734149434,
+   "memory_tok_s": 3.6332988017257333
+  },
+  {
+   "quant": "Q4_0",
+   "f_mhz": 1100,
+   "n": 5,
+   "median": 3.159845,
+   "q1": 2.892123,
+   "q3": 3.322443,
+   "min": 2.767402,
+   "max": 3.392502,
+   "iqr": 0.4303199999999996,
+   "eff_GBps": 3.0595178483916796,
+   "speedup_q4_over_q8": 1.7914751083300309,
+   "bytes_ratio": 1.8884338949781927,
+   "model_tok_s": 3.182243413937645,
+   "compute_tok_s": 4.083413107564378,
+   "memory_tok_s": 3.648553553990475
+  },
+  {
+   "quant": "Q4_0",
+   "f_mhz": 1200,
+   "n": 5,
+   "median": 3.401323,
+   "q1": 3.320681,
+   "q3": 3.414122,
+   "min": 3.292856,
+   "max": 3.418602,
+   "iqr": 0.09344099999999989,
+   "eff_GBps": 3.293328763482112,
+   "speedup_q4_over_q8": 1.8824517477300373,
+   "bytes_ratio": 1.8884338949781927,
+   "model_tok_s": 3.2283509248135482,
+   "compute_tok_s": 4.4546324809793205,
+   "memory_tok_s": 3.663808306255217
+  },
+  {
+   "quant": "Q4_0",
+   "f_mhz": 1300,
+   "n": 5,
+   "median": 3.354781,
+   "q1": 3.35449,
+   "q3": 3.362928,
+   "min": 3.326851,
+   "max": 3.434363,
+   "iqr": 0.008437999999999946,
+   "eff_GBps": 3.2482645025136643,
+   "speedup_q4_over_q8": 1.8120326824533552,
+   "bytes_ratio": 1.8884338949781927,
+   "model_tok_s": 3.2701968674265953,
+   "compute_tok_s": 4.825851854394266,
+   "memory_tok_s": 3.679063058519958
+  },
+  {
+   "quant": "Q4_0",
+   "f_mhz": 1400,
+   "n": 5,
+   "median": 3.43729,
+   "q1": 3.392884,
+   "q3": 3.44842,
+   "min": 3.352579,
+   "max": 3.472947,
+   "iqr": 0.05553600000000003,
+   "eff_GBps": 3.3281537876377603,
+   "speedup_q4_over_q8": 1.8407886929307253,
+   "bytes_ratio": 1.8884338949781927,
+   "model_tok_s": 3.3086046028530527,
+   "compute_tok_s": 5.197071227809208,
+   "memory_tok_s": 3.6943178107846997
+  },
+  {
+   "quant": "Q4_0",
+   "f_mhz": 1500,
+   "n": 5,
+   "median": 3.42659,
+   "q1": 3.41769,
+   "q3": 3.433458,
+   "min": 3.385917,
+   "max": 3.459486,
+   "iqr": 0.015768000000000004,
+   "eff_GBps": 3.31779351965696,
+   "speedup_q4_over_q8": 1.8139549903230041,
+   "bytes_ratio": 1.8884338949781927,
+   "model_tok_s": 3.34419822109903,
+   "compute_tok_s": 5.5682906012241515,
+   "memory_tok_s": 3.7095725630494414
+  },
+  {
+   "quant": "Q4_0",
+   "f_mhz": 1600,
+   "n": 5,
+   "median": 3.471692,
+   "q1": 3.453791,
+   "q3": 3.472256,
+   "min": 3.44703,
+   "max": 3.5054,
+   "iqr": 0.018464999999999954,
+   "eff_GBps": 3.361463501570048,
+   "speedup_q4_over_q8": 1.8207388597030862,
+   "bytes_ratio": 1.8884338949781927,
+   "model_tok_s": 3.377459386498882,
+   "compute_tok_s": 5.939509974639096,
+   "memory_tok_s": 3.724827315314183
+  },
+  {
+   "quant": "Q4_0",
+   "f_mhz": 1700,
+   "n": 5,
+   "median": 3.483344,
+   "q1": 3.481216,
+   "q3": 3.536805,
+   "min": 3.471063,
+   "max": 3.537413,
+   "iqr": 0.05558900000000033,
+   "eff_GBps": 3.3727455429263364,
+   "speedup_q4_over_q8": 1.8098715809119232,
+   "bytes_ratio": 1.8884338949781927,
+   "model_tok_s": 3.408765774091464,
+   "compute_tok_s": 6.310729348054038,
+   "memory_tok_s": 3.740082067578925
+  },
+  {
+   "quant": "Q4_0",
+   "f_mhz": 1800,
+   "n": 5,
+   "median": 3.484428,
+   "q1": 3.484317,
+   "q3": 3.518886,
+   "min": 3.480303,
+   "max": 3.548563,
+   "iqr": 0.034569000000000294,
+   "eff_GBps": 3.373795125215232,
+   "speedup_q4_over_q8": 1.8064186343099617,
+   "bytes_ratio": 1.8884338949781927,
+   "model_tok_s": 3.438417696048882,
+   "compute_tok_s": 6.6819487214689826,
+   "memory_tok_s": 3.755336819843667
+  },
+  {
+   "quant": "Q8_0",
+   "f_mhz": 600,
+   "n": 5,
+   "median": 1.388415,
+   "q1": 1.363037,
+   "q3": 1.39479,
+   "min": 1.324236,
+   "max": 1.395011,
+   "iqr": 0.03175299999999992,
+   "eff_GBps": 2.5386819505152003,
+   "speedup_q4_over_q8": 1.410995991832413,
+   "bytes_ratio": 1.8884338949781927,
+   "model_tok_s": 1.5706352763413884,
+   "compute_tok_s": 2.4293945926250466,
+   "memory_tok_s": 1.7569181230251394
+  },
+  {
+   "quant": "Q8_0",
+   "f_mhz": 700,
+   "n": 5,
+   "median": 1.534202,
+   "q1": 1.517136,
+   "q3": 1.543959,
+   "min": 1.476156,
+   "max": 1.545504,
+   "iqr": 0.02682300000000004,
+   "eff_GBps": 2.8052498178457603,
+   "speedup_q4_over_q8": 1.5041559064582106,
+   "bytes_ratio": 1.8884338949781927,
+   "model_tok_s": 1.6291279239618626,
+   "compute_tok_s": 2.834293691395888,
+   "memory_tok_s": 1.7986822361802939
+  },
+  {
+   "quant": "Q8_0",
+   "f_mhz": 800,
+   "n": 5,
+   "median": 1.636518,
+   "q1": 1.636163,
+   "q3": 1.639721,
+   "min": 1.633386,
+   "max": 1.647369,
+   "iqr": 0.00355799999999995,
+   "eff_GBps": 2.99233205366784,
+   "speedup_q4_over_q8": 1.6036591103794766,
+   "bytes_ratio": 1.8884338949781927,
+   "model_tok_s": 1.683568636923969,
+   "compute_tok_s": 3.2391927901667295,
+   "memory_tok_s": 1.8404463493354484
+  },
+  {
+   "quant": "Q8_0",
+   "f_mhz": 900,
+   "n": 5,
+   "median": 1.694693,
+   "q1": 1.685982,
+   "q3": 1.699295,
+   "min": 1.675173,
+   "max": 1.708071,
+   "iqr": 0.013312999999999908,
+   "eff_GBps": 3.09870357981184,
+   "speedup_q4_over_q8": 1.7407719274228428,
+   "bytes_ratio": 1.8884338949781927,
+   "model_tok_s": 1.7352236480908565,
+   "compute_tok_s": 3.6440918889375706,
+   "memory_tok_s": 1.882210462490603
+  },
+  {
+   "quant": "Q8_0",
+   "f_mhz": 1000,
+   "n": 5,
+   "median": 1.754026,
+   "q1": 1.708992,
+   "q3": 1.76213,
+   "min": 1.695922,
+   "max": 1.769242,
+   "iqr": 0.05313799999999991,
+   "eff_GBps": 3.20719247986688,
+   "speedup_q4_over_q8": 1.8038261690533663,
+   "bytes_ratio": 1.8884338949781927,
+   "model_tok_s": 1.7848813654819364,
+   "compute_tok_s": 4.048990987708412,
+   "memory_tok_s": 1.9239745756457576
+  },
+  {
+   "quant": "Q8_0",
+   "f_mhz": 1100,
+   "n": 5,
+   "median": 1.763823,
+   "q1": 1.759553,
+   "q3": 1.764195,
+   "min": 1.752239,
+   "max": 1.766368,
+   "iqr": 0.004642000000000035,
+   "eff_GBps": 3.2251060482662397,
+   "speedup_q4_over_q8": 1.7914751083300309,
+   "bytes_ratio": 1.8884338949781927,
+   "model_tok_s": 1.8037322095190393,
+   "compute_tok_s": 4.453890086479253,
+   "memory_tok_s": 1.9320525667818558
+  },
+  {
+   "quant": "Q8_0",
+   "f_mhz": 1200,
+   "n": 5,
+   "median": 1.806858,
+   "q1": 1.802267,
+   "q3": 1.810095,
+   "min": 1.691339,
+   "max": 1.810506,
+   "iqr": 0.007827999999999946,
+   "eff_GBps": 3.3037944647270403,
+   "speedup_q4_over_q8": 1.8824517477300373,
+   "bytes_ratio": 1.8884338949781927,
+   "model_tok_s": 1.8208882818160042,
+   "compute_tok_s": 4.858789185250093,
+   "memory_tok_s": 1.9401305579179544
+  },
+  {
+   "quant": "Q8_0",
+   "f_mhz": 1300,
+   "n": 5,
+   "median": 1.851391,
+   "q1": 1.851289,
+   "q3": 1.857765,
+   "min": 1.847379,
+   "max": 1.858244,
+   "iqr": 0.006476000000000148,
+   "eff_GBps": 3.38522193655808,
+   "speedup_q4_over_q8": 1.8120326824533552,
+   "bytes_ratio": 1.8884338949781927,
+   "model_tok_s": 1.8367195086319017,
+   "compute_tok_s": 5.263688284020936,
+   "memory_tok_s": 1.9482085490540528
+  },
+  {
+   "quant": "Q8_0",
+   "f_mhz": 1400,
+   "n": 5,
+   "median": 1.867292,
+   "q1": 1.862374,
+   "q3": 1.874839,
+   "min": 1.860787,
+   "max": 1.879403,
+   "iqr": 0.012464999999999948,
+   "eff_GBps": 3.41429651562496,
+   "speedup_q4_over_q8": 1.8407886929307253,
+   "bytes_ratio": 1.8884338949781927,
+   "model_tok_s": 1.8514954573123492,
+   "compute_tok_s": 5.668587382791776,
+   "memory_tok_s": 1.9562865401901512
+  },
+  {
+   "quant": "Q8_0",
+   "f_mhz": 1500,
+   "n": 5,
+   "median": 1.889016,
+   "q1": 1.885601,
+   "q3": 1.89157,
+   "min": 1.876977,
+   "max": 1.900535,
+   "iqr": 0.005968999999999891,
+   "eff_GBps": 3.45401830391808,
+   "speedup_q4_over_q8": 1.8139549903230041,
+   "bytes_ratio": 1.8884338949781927,
+   "model_tok_s": 1.865417208137199,
+   "compute_tok_s": 6.073486481562618,
+   "memory_tok_s": 1.9643645313262494
+  },
+  {
+   "quant": "Q8_0",
+   "f_mhz": 1600,
+   "n": 5,
+   "median": 1.906749,
+   "q1": 1.898697,
+   "q3": 1.909446,
+   "min": 1.895654,
+   "max": 1.910875,
+   "iqr": 0.010748999999999898,
+   "eff_GBps": 3.4864426489651197,
+   "speedup_q4_over_q8": 1.8207388597030862,
+   "bytes_ratio": 1.8884338949781927,
+   "model_tok_s": 1.8786378053857353,
+   "compute_tok_s": 6.478385580333459,
+   "memory_tok_s": 1.972442522462348
+  },
+  {
+   "quant": "Q8_0",
+   "f_mhz": 1700,
+   "n": 5,
+   "median": 1.924636,
+   "q1": 1.921653,
+   "q3": 1.926062,
+   "min": 1.920823,
+   "max": 1.928359,
+   "iqr": 0.004408999999999885,
+   "eff_GBps": 3.51914857914368,
+   "speedup_q4_over_q8": 1.8098715809119232,
+   "bytes_ratio": 1.8884338949781927,
+   "model_tok_s": 1.8912757930794772,
+   "compute_tok_s": 6.8832846791043005,
+   "memory_tok_s": 1.9805205135984467
+  },
+  {
+   "quant": "Q8_0",
+   "f_mhz": 1800,
+   "n": 5,
+   "median": 1.928915,
+   "q1": 1.928719,
+   "q3": 1.928998,
+   "min": 1.925363,
+   "max": 1.929582,
+   "iqr": 0.0002789999999999182,
+   "eff_GBps": 3.5269726231552,
+   "speedup_q4_over_q8": 1.8064186343099617,
+   "bytes_ratio": 1.8884338949781927,
+   "model_tok_s": 1.9034244179312219,
+   "compute_tok_s": 7.288183777875141,
+   "memory_tok_s": 1.988598504734545
+  }
+ ],
+ "threads": [
+  {
+   "quant": "Q4_0",
+   "threads": 1,
+   "n": 5,
+   "median": 1.629451,
+   "q1": 1.625367,
+   "q3": 1.63011,
+   "min": 1.624917,
+   "max": 1.630257,
+   "iqr": 0.004742999999999942,
+   "GBps": 1.577714861830144,
+   "compute_tok_s": 1.7135768063769135,
+   "memory_tok_s": 4.7230071145387305
+  },
+  {
+   "quant": "Q4_0",
+   "threads": 2,
+   "n": 5,
+   "median": 3.179812,
+   "q1": 3.167485,
+   "q3": 3.18105,
+   "min": 3.134262,
+   "max": 3.183825,
+   "iqr": 0.013564999999999827,
+   "GBps": 3.0788508830433283,
+   "compute_tok_s": 3.398427195414048,
+   "memory_tok_s": 4.21622920782324
+  },
+  {
+   "quant": "Q4_0",
+   "threads": 3,
+   "n": 5,
+   "median": 3.756411,
+   "q1": 3.754124,
+   "q3": 3.757386,
+   "min": 3.73575,
+   "max": 3.7604,
+   "iqr": 0.003261999999999876,
+   "GBps": 3.637142486544384,
+   "compute_tok_s": 5.054551167111406,
+   "memory_tok_s": 3.8769867997481895
+  },
+  {
+   "quant": "Q4_0",
+   "threads": 4,
+   "n": 5,
+   "median": 3.511932,
+   "q1": 3.47709,
+   "q3": 3.5232,
+   "min": 3.474383,
+   "max": 3.531437,
+   "iqr": 0.046110000000000095,
+   "GBps": 3.400425855172608,
+   "compute_tok_s": 6.6819487214689826,
+   "memory_tok_s": 3.755336819843667
+  },
+  {
+   "quant": "Q8_0",
+   "threads": 1,
+   "n": 5,
+   "median": 1.766452,
+   "q1": 1.754141,
+   "q3": 1.767846,
+   "min": 1.740949,
+   "max": 1.772738,
+   "iqr": 0.013705000000000078,
+   "GBps": 3.2299131087257598,
+   "compute_tok_s": 1.8750770708816804,
+   "memory_tok_s": 2.50101797425812
+  },
+  {
+   "quant": "Q8_0",
+   "threads": 2,
+   "n": 5,
+   "median": 2.131241,
+   "q1": 2.111472,
+   "q3": 2.140422,
+   "min": 2.109719,
+   "max": 2.142878,
+   "iqr": 0.02895000000000003,
+   "GBps": 3.8969206317260805,
+   "compute_tok_s": 3.7148000574880977,
+   "memory_tok_s": 2.2326591463091314
+  },
+  {
+   "quant": "Q8_0",
+   "threads": 3,
+   "n": 5,
+   "median": 2.036499,
+   "q1": 2.036099,
+   "q3": 2.036995,
+   "min": 2.031579,
+   "max": 2.038936,
+   "iqr": 0.0008960000000000079,
+   "GBps": 3.72368726464512,
+   "compute_tok_s": 5.519168959819251,
+   "memory_tok_s": 2.0530169523317943
+  },
+  {
+   "quant": "Q8_0",
+   "threads": 4,
+   "n": 5,
+   "median": 1.918054,
+   "q1": 1.915531,
+   "q3": 1.918059,
+   "min": 1.914615,
+   "max": 1.926637,
+   "iqr": 0.0025279999999998637,
+   "GBps": 3.50711355748352,
+   "compute_tok_s": 7.288183777875141,
+   "memory_tok_s": 1.988598504734545
+  }
+ ],
+ "stream": [
+  {
+   "f_mhz": 600,
+   "threads": 1,
+   "n": 5,
+   "triad": 3.7676,
+   "triad_min": 3.7180999999999997,
+   "triad_max": 3.7950999999999997
+  },
+  {
+   "f_mhz": 600,
+   "threads": 2,
+   "n": 5,
+   "triad": 3.5862,
+   "triad_min": 3.5775,
+   "triad_max": 3.6031
+  },
+  {
+   "f_mhz": 600,
+   "threads": 3,
+   "n": 5,
+   "triad": 3.2574,
+   "triad_min": 3.2535,
+   "triad_max": 3.2663
+  },
+  {
+   "f_mhz": 600,
+   "threads": 4,
+   "n": 5,
+   "triad": 3.4200999999999997,
+   "triad_min": 3.4085,
+   "triad_max": 3.4236999999999997
+  },
+  {
+   "f_mhz": 1000,
+   "threads": 1,
+   "n": 5,
+   "triad": 4.2758,
+   "triad_min": 4.2101999999999995,
+   "triad_max": 4.3551
+  },
+  {
+   "f_mhz": 1000,
+   "threads": 2,
+   "n": 5,
+   "triad": 4.0529,
+   "triad_min": 4.0014,
+   "triad_max": 4.082199999999999
+  },
+  {
+   "f_mhz": 1000,
+   "threads": 3,
+   "n": 5,
+   "triad": 3.7615,
+   "triad_min": 3.6109,
+   "triad_max": 3.7769
+  },
+  {
+   "f_mhz": 1000,
+   "threads": 4,
+   "n": 5,
+   "triad": 3.7453000000000003,
+   "triad_min": 3.7115,
+   "triad_max": 3.7631
+  },
+  {
+   "f_mhz": 1800,
+   "threads": 1,
+   "n": 5,
+   "triad": 4.868600000000001,
+   "triad_min": 4.8566,
+   "triad_max": 4.8755
+  },
+  {
+   "f_mhz": 1800,
+   "threads": 2,
+   "n": 5,
+   "triad": 4.3462,
+   "triad_min": 4.3178,
+   "triad_max": 4.3616
+  },
+  {
+   "f_mhz": 1800,
+   "threads": 3,
+   "n": 5,
+   "triad": 3.9965,
+   "triad_min": 3.9628,
+   "triad_max": 4.0029
+  },
+  {
+   "f_mhz": 1800,
+   "threads": 4,
+   "n": 5,
+   "triad": 3.8710999999999998,
+   "triad_min": 3.8676999999999997,
+   "triad_max": 3.8916999999999997
+  }
+ ],
+ "pi5": {
+  "h1": [
+   {
+    "quant": "Q4_0",
+    "f_mhz": 1500,
+    "threads": 4,
+    "measured": 9.74179,
+    "runs": 5,
+    "pred": {
+     "prereg": 6.46002,
+     "memory": 8.96357,
+     "compute": 6.77869,
+     "both": 9.58907
+    },
+    "median": 9.74179,
+    "n": 5,
+    "memory_tok_s": 10.102380867063102,
+    "prereg_tok_s": 6.46002,
+    "compute_tok_s": 30.9500372435618
+   },
+   {
+    "quant": "Q4_0",
+    "f_mhz": 1600,
+    "threads": 4,
+    "measured": 10.2536,
+    "runs": 5,
+    "pred": {
+     "prereg": 6.52273,
+     "memory": 9.41898,
+     "compute": 6.82652,
+     "both": 10.0658
+    },
+    "median": 10.2536,
+    "n": 5,
+    "memory_tok_s": 10.595642109344757,
+    "prereg_tok_s": 6.52273,
+    "compute_tok_s": 33.01337305979925
+   },
+   {
+    "quant": "Q4_0",
+    "f_mhz": 1700,
+    "threads": 4,
+    "measured": 10.7119,
+    "runs": 5,
+    "pred": {
+     "prereg": 6.58236,
+     "memory": 9.87392,
+     "compute": 6.87285,
+     "both": 10.5423
+    },
+    "median": 10.7119,
+    "n": 5,
+    "memory_tok_s": 11.08890335162641,
+    "prereg_tok_s": 6.58236,
+    "compute_tok_s": 35.0767088760367
+   },
+   {
+    "quant": "Q4_0",
+    "f_mhz": 1800,
+    "threads": 4,
+    "measured": 11.0738,
+    "runs": 5,
+    "pred": {
+     "prereg": 6.6394,
+     "memory": 10.3285,
+     "compute": 6.91794,
+     "both": 11.0186
+    },
+    "median": 11.0738,
+    "n": 5,
+    "memory_tok_s": 11.582164593908063,
+    "prereg_tok_s": 6.6394,
+    "compute_tok_s": 37.14004469227415
+   },
+   {
+    "quant": "Q4_0",
+    "f_mhz": 1900,
+    "threads": 4,
+    "measured": 11.3884,
+    "runs": 5,
+    "pred": {
+     "prereg": 6.67232,
+     "memory": 10.704,
+     "compute": 6.93829,
+     "both": 11.4054
+    },
+    "median": 11.3884,
+    "n": 5,
+    "memory_tok_s": 11.976896466500966,
+    "prereg_tok_s": 6.67232,
+    "compute_tok_s": 39.2033805085116
+   },
+   {
+    "quant": "Q4_0",
+    "f_mhz": 2000,
+    "threads": 4,
+    "measured": 10.6574,
+    "runs": 5,
+    "pred": {
+     "prereg": 6.70306,
+     "memory": 10.013,
+     "compute": 6.9576,
+     "both": 10.5918
+    },
+    "median": 10.6574,
+    "n": 5,
+    "memory_tok_s": 11.057245900715582,
+    "prereg_tok_s": 6.70306,
+    "compute_tok_s": 41.266716324749055
+   },
+   {
+    "quant": "Q4_0",
+    "f_mhz": 2100,
+    "threads": 4,
+    "measured": 11.0186,
+    "runs": 5,
+    "pred": {
+     "prereg": 6.73192,
+     "memory": 10.3313,
+     "compute": 6.97603,
+     "both": 10.9177
+    },
+    "median": 11.0186,
+    "n": 5,
+    "memory_tok_s": 11.38824249675564,
+    "prereg_tok_s": 6.73192,
+    "compute_tok_s": 43.33005214098652
+   },
+   {
+    "quant": "Q4_0",
+    "f_mhz": 2200,
+    "threads": 4,
+    "measured": 11.259,
+    "runs": 5,
+    "pred": {
+     "prereg": 6.75915,
+     "memory": 10.6491,
+     "compute": 6.9937,
+     "both": 11.2432
+    },
+    "median": 11.259,
+    "n": 5,
+    "memory_tok_s": 11.719239092795696,
+    "prereg_tok_s": 6.75915,
+    "compute_tok_s": 45.393387957223965
+   },
+   {
+    "quant": "Q4_0",
+    "f_mhz": 2300,
+    "threads": 4,
+    "measured": 11.5445,
+    "runs": 5,
+    "pred": {
+     "prereg": 6.78493,
+     "memory": 10.9664,
+     "compute": 7.01069,
+     "both": 11.5685
+    },
+    "median": 11.5445,
+    "n": 5,
+    "memory_tok_s": 12.050235688835752,
+    "prereg_tok_s": 6.78493,
+    "compute_tok_s": 47.45672377346141
+   },
+   {
+    "quant": "Q4_0",
+    "f_mhz": 2400,
+    "threads": 4,
+    "measured": 11.7738,
+    "runs": 5,
+    "pred": {
+     "prereg": 6.80945,
+     "memory": 11.2832,
+     "compute": 7.02709,
+     "both": 11.8935
+    },
+    "median": 11.7738,
+    "n": 5,
+    "memory_tok_s": 12.381232284875807,
+    "prereg_tok_s": 6.80945,
+    "compute_tok_s": 49.52005958969887
+   },
+   {
+    "quant": "Q8_0",
+    "f_mhz": 1500,
+    "threads": 4,
+    "measured": 5.33244,
+    "runs": 5,
+    "pred": {
+     "prereg": 3.59025,
+     "memory": 5.07913,
+     "compute": 3.66036,
+     "both": 5.22059
+    },
+    "median": 5.33244,
+    "n": 5,
+    "memory_tok_s": 5.349607891453231,
+    "prereg_tok_s": 3.59025,
+    "compute_tok_s": 35.49951322077218
+   },
+   {
+    "quant": "Q8_0",
+    "f_mhz": 1600,
+    "threads": 4,
+    "measured": 5.59764,
+    "runs": 5,
+    "pred": {
+     "prereg": 3.61554,
+     "memory": 5.33163,
+     "compute": 3.68213,
+     "both": 5.4777
+    },
+    "median": 5.59764,
+    "n": 5,
+    "memory_tok_s": 5.6108091141136365,
+    "prereg_tok_s": 3.61554,
+    "compute_tok_s": 37.866147435490326
+   },
+   {
+    "quant": "Q8_0",
+    "f_mhz": 1700,
+    "threads": 4,
+    "measured": 5.83101,
+    "runs": 5,
+    "pred": {
+     "prereg": 3.64005,
+     "memory": 5.584,
+     "compute": 3.70351,
+     "both": 5.73474
+    },
+    "median": 5.83101,
+    "n": 5,
+    "memory_tok_s": 5.87201033677404,
+    "prereg_tok_s": 3.64005,
+    "compute_tok_s": 40.23278165020847
+   },
+   {
+    "quant": "Q8_0",
+    "f_mhz": 1800,
+    "threads": 4,
+    "measured": 6.02716,
+    "runs": 5,
+    "pred": {
+     "prereg": 3.6639,
+     "memory": 5.83627,
+     "compute": 3.72457,
+     "both": 5.99174
+    },
+    "median": 6.02716,
+    "n": 5,
+    "memory_tok_s": 6.133211559434445,
+    "prereg_tok_s": 3.6639,
+    "compute_tok_s": 42.59941586492661
+   },
+   {
+    "quant": "Q8_0",
+    "f_mhz": 1900,
+    "threads": 4,
+    "measured": 6.17636,
+    "runs": 5,
+    "pred": {
+     "prereg": 3.67465,
+     "memory": 6.04113,
+     "compute": 3.73241,
+     "both": 6.19885
+    },
+    "median": 6.17636,
+    "n": 5,
+    "memory_tok_s": 6.3422376067017545,
+    "prereg_tok_s": 3.67465,
+    "compute_tok_s": 44.96605007964475
+   },
+   {
+    "quant": "Q8_0",
+    "f_mhz": 2000,
+    "threads": 4,
+    "measured": 5.80095,
+    "runs": 5,
+    "pred": {
+     "prereg": 3.68485,
+     "memory": 5.61,
+     "compute": 3.73999,
+     "both": 5.73882
+    },
+    "median": 5.80095,
+    "n": 5,
+    "memory_tok_s": 5.8552464717560415,
+    "prereg_tok_s": 3.68485,
+    "compute_tok_s": 47.3326842943629
+   },
+   {
+    "quant": "Q8_0",
+    "f_mhz": 2100,
+    "threads": 4,
+    "measured": 5.96953,
+    "runs": 5,
+    "pred": {
+     "prereg": 3.69459,
+     "memory": 5.78257,
+     "compute": 3.74735,
+     "both": 5.91286
+    },
+    "median": 5.96953,
+    "n": 5,
+    "memory_tok_s": 6.030522184038191,
+    "prereg_tok_s": 3.69459,
+    "compute_tok_s": 49.69931850908105
+   },
+   {
+    "quant": "Q8_0",
+    "f_mhz": 2200,
+    "threads": 4,
+    "measured": 6.13429,
+    "runs": 5,
+    "pred": {
+     "prereg": 3.70392,
+     "memory": 5.95497,
+     "compute": 3.75451,
+     "both": 6.08682
+    },
+    "median": 6.13429,
+    "n": 5,
+    "memory_tok_s": 6.205797896320341,
+    "prereg_tok_s": 3.70392,
+    "compute_tok_s": 52.0659527237992
+   },
+   {
+    "quant": "Q8_0",
+    "f_mhz": 2300,
+    "threads": 4,
+    "measured": 6.27825,
+    "runs": 5,
+    "pred": {
+     "prereg": 3.7129,
+     "memory": 6.12724,
+     "compute": 3.76149,
+     "both": 6.26071
+    },
+    "median": 6.27825,
+    "n": 5,
+    "memory_tok_s": 6.38107360860249,
+    "prereg_tok_s": 3.7129,
+    "compute_tok_s": 54.43258693851734
+   },
+   {
+    "quant": "Q8_0",
+    "f_mhz": 2400,
+    "threads": 4,
+    "measured": 6.36921,
+    "runs": 5,
+    "pred": {
+     "prereg": 3.72157,
+     "memory": 6.29939,
+     "compute": 3.76833,
+     "both": 6.43454
+    },
+    "median": 6.36921,
+    "n": 5,
+    "memory_tok_s": 6.556349320884638,
+    "prereg_tok_s": 3.72157,
+    "compute_tok_s": 56.799221153235486
+   }
+  ],
+  "threads": [
+   {
+    "quant": "Q4_0",
+    "threads": 1,
+    "f_mhz": 2400,
+    "n": 5,
+    "median": 11.5598,
+    "memory_tok_s": 13.717829910971906,
+    "read_GBps": 14.1407,
+    "prereg_tok_s": 4.86964,
+    "compute_tok_s": 12.403240010197443,
+    "both_tok_s": 10.8015
+   },
+   {
+    "quant": "Q4_0",
+    "threads": 2,
+    "f_mhz": 2400,
+    "n": 5,
+    "median": 13.269,
+    "memory_tok_s": 13.415160104510893,
+    "read_GBps": 13.8287,
+    "prereg_tok_s": 8.0642,
+    "compute_tok_s": 24.790996611879734,
+    "both_tok_s": 12.3217
+   },
+   {
+    "quant": "Q4_0",
+    "threads": 3,
+    "f_mhz": 2400,
+    "n": 5,
+    "median": 12.7139,
+    "memory_tok_s": 12.872294643948129,
+    "read_GBps": 13.2691,
+    "prereg_tok_s": 7.25423,
+    "compute_tok_s": 37.16326980504687,
+    "both_tok_s": 12.1804
+   },
+   {
+    "quant": "Q4_0",
+    "threads": 4,
+    "f_mhz": 2400,
+    "n": 5,
+    "median": 11.76,
+    "memory_tok_s": 12.381232284875807,
+    "read_GBps": 12.7629,
+    "prereg_tok_s": 6.80945,
+    "compute_tok_s": 49.52005958969887,
+    "both_tok_s": 11.8935
+   },
+   {
+    "quant": "Q8_0",
+    "threads": 1,
+    "f_mhz": 2400,
+    "n": 5,
+    "median": 7.01482,
+    "memory_tok_s": 7.264130318488228,
+    "read_GBps": 14.1407,
+    "prereg_tok_s": 5.36875,
+    "compute_tok_s": 14.230260948389187,
+    "both_tok_s": 6.70298
+   },
+   {
+    "quant": "Q8_0",
+    "threads": 2,
+    "f_mhz": 2400,
+    "n": 5,
+    "median": 7.19253,
+    "memory_tok_s": 7.103854755088373,
+    "read_GBps": 13.8287,
+    "prereg_tok_s": 4.60928,
+    "compute_tok_s": 28.440218123391496,
+    "both_tok_s": 6.8243
+   },
+   {
+    "quant": "Q8_0",
+    "threads": 3,
+    "f_mhz": 2400,
+    "n": 5,
+    "median": 6.88199,
+    "memory_tok_s": 6.816386148426327,
+    "read_GBps": 13.2691,
+    "prereg_tok_s": 4.01875,
+    "compute_tok_s": 42.629871525006926,
+    "both_tok_s": 6.64221
+   },
+   {
+    "quant": "Q8_0",
+    "threads": 4,
+    "f_mhz": 2400,
+    "n": 5,
+    "median": 6.38978,
+    "memory_tok_s": 6.556349320884638,
+    "read_GBps": 12.7629,
+    "prereg_tok_s": 3.72157,
+    "compute_tok_s": 56.799221153235486,
+    "both_tok_s": 6.43454
+   }
+  ],
+  "read": [
+   {
+    "threads": 1,
+    "f_mhz": 1500.0,
+    "GBps": 10.6367
+   },
+   {
+    "threads": 1,
+    "f_mhz": 1800.0,
+    "GBps": 12.7441
+   },
+   {
+    "threads": 1,
+    "f_mhz": 1900.0,
+    "GBps": 13.4379
+   },
+   {
+    "threads": 1,
+    "f_mhz": 2000.0,
+    "GBps": 11.8034
+   },
+   {
+    "threads": 1,
+    "f_mhz": 2400.0,
+    "GBps": 14.1407
+   },
+   {
+    "threads": 2,
+    "f_mhz": 1500.0,
+    "GBps": 10.576
+   },
+   {
+    "threads": 2,
+    "f_mhz": 1800.0,
+    "GBps": 12.5077
+   },
+   {
+    "threads": 2,
+    "f_mhz": 1900.0,
+    "GBps": 13.1121
+   },
+   {
+    "threads": 2,
+    "f_mhz": 2000.0,
+    "GBps": 11.6907
+   },
+   {
+    "threads": 2,
+    "f_mhz": 2400.0,
+    "GBps": 13.8287
+   },
+   {
+    "threads": 3,
+    "f_mhz": 1500.0,
+    "GBps": 10.4958
+   },
+   {
+    "threads": 3,
+    "f_mhz": 1800.0,
+    "GBps": 12.2415
+   },
+   {
+    "threads": 3,
+    "f_mhz": 1900.0,
+    "GBps": 12.7372
+   },
+   {
+    "threads": 3,
+    "f_mhz": 2000.0,
+    "GBps": 11.5458
+   },
+   {
+    "threads": 3,
+    "f_mhz": 2400.0,
+    "GBps": 13.2691
+   },
+   {
+    "threads": 4,
+    "f_mhz": 1500.0,
+    "GBps": 10.4138
+   },
+   {
+    "threads": 4,
+    "f_mhz": 1800.0,
+    "GBps": 11.9392
+   },
+   {
+    "threads": 4,
+    "f_mhz": 1900.0,
+    "GBps": 12.3461
+   },
+   {
+    "threads": 4,
+    "f_mhz": 2000.0,
+    "GBps": 11.3981
+   },
+   {
+    "threads": 4,
+    "f_mhz": 2400.0,
+    "GBps": 12.7629
+   }
+  ]
+ }
+}
