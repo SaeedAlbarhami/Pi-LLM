@@ -220,13 +220,13 @@
 
     // Time per token, small
     r.miniTitle = label(svg, 244, 238, "rig-v", "");
-    label(svg, 244, 253, "rig-s", "The longer bar sets the pace.");
+    label(svg, 244, 253, "rig-s", "The longer bar sets the speed.");
     r.mini = ["cpu", "mem"].map((kind, i) => {
       const y = 262 + i * 30;
-      label(svg, 244, y + 11, "rig-s", kind === "cpu" ? "CPU" : "RAM");
-      el("rect", { x: 274, y: y, width: 160, height: 14, rx: 4, class: "clock-track" }, svg);
-      const bar = el("rect", { x: 274, y: y, height: 14, rx: 4, class: "mini-bar " + kind }, svg);
-      const value = label(svg, 440, y + 11, "rig-v", "");
+      label(svg, 244, y + 11, "rig-s", kind === "cpu" ? "Cores" : "RAM");
+      el("rect", { x: 282, y: y, width: 160, height: 14, rx: 4, class: "clock-track" }, svg);
+      const bar = el("rect", { x: 282, y: y, height: 14, rx: 4, class: "mini-bar " + kind }, svg);
+      const value = label(svg, 448, y + 11, "rig-v", "");
       return { bar: bar, value: value };
     });
 
@@ -276,7 +276,7 @@
     rig.ramSpec.textContent = b.ram_gb + " GB · " + b.dram;
     rig.ramWhat.textContent = m.whatif && state.dram ? "×" + dramFactor() + " (model)" : "";
     const modelWord = onPi5() ? "post hoc model" : "model";
-    rig.miniTitle.textContent = "Time per token (" + modelWord + ")";
+    rig.miniTitle.textContent = "Time for one token (" + modelWord + ")";
     rig.coreNote.textContent = "Busy and waiting shares: " + modelWord;
     rig.ramFoot.textContent = "Model weights: " + m.size.toFixed(2) + " GB";
     rig.ramFoot2.textContent = "They fill " + Math.round((m.size / b.ram_gb) * 100) + "% of the " + b.ram_gb + " GB";
@@ -350,6 +350,24 @@
       core.waitText.textContent = on ? "waits " + (100 - Math.round(m.busy * 100)) + "%" : "";
     });
     rig.lit = -1;
+    $("rig-read").textContent = barsInWords(m);
+  }
+
+  // The two time bars in plain words. The bar times are the model's; the time per token is the measured median
+  // (modelled under a what-if). main.tex 172 and 392-393 (Pi 4: one memory channel shared by the cores; STREAM falls
+  // with more threads) and 535-536 (Pi 5 read-only bandwidth also falls from one to four threads).
+  function barsInWords(m) {
+    let text = (onPi5() ? "In the post hoc model" : "In the model") + ", one token needs " + ms(m.tc) +
+      " of arithmetic from the cores and " + ms(m.tm) + " for the RAM to send all " + m.size.toFixed(2) +
+      " GB of weights. Both run at the same time, so the longer bar, here " +
+      (m.bound === "compute" ? "the cores" : "the RAM") + ", sets the time per token. " +
+      (m.whatif ? "Modelled: " : "Measured: ") + ms(1 / m.rate) + " per token, or " + m.rate.toFixed(2) +
+      " tokens per second.";
+    if (state.sweep === "threads") {
+      text += " More cores split the arithmetic, so the cores' bar shrinks. They also share the memory, so with more " +
+        "of them reading at once the RAM delivers less in total, and its bar grows.";
+    }
+    return text;
   }
 
   function drawMotion() {
@@ -784,7 +802,7 @@
       text: () => {
         const a = pi4Cell("Q4_0", 600);
         const b = pi4Cell("Q4_0", 900);
-        return "From 0.6 to 0.9 GHz, " + gainPct(600, 900).toFixed(0) + "% more clock gives " +
+        return "All four cores work. From 0.6 to 0.9 GHz, " + gainPct(600, 900).toFixed(0) + "% more clock gives " +
           gainPct(a.median, b.median).toFixed(0) + "% more tokens. Decode is on the CPU wall: compute-bound, well below the memory wall. Each clock step raises the CPU wall, and the speed follows it.";
       }
     },
@@ -812,7 +830,7 @@
       }
     },
     {
-      title: "More cores do not help",
+      title: "More cores help, until the RAM is the limit",
       setup: { board: "pi4", quant: "Q4_0", threads: 1, mhz: 1800, sdot: false, dram: false, sweep: "threads" },
       sweep: [{ threads: 2 }, { threads: 3 }, { threads: 4 }, { threads: 3 }],
       pace: 1200,
@@ -823,8 +841,8 @@
           .filter((row) => row.quant === "Q4_0")
           .reduce((a, b) => (b.median > a.median ? b : a));
         const four = pi4Threads("Q4_0", 4);
-        return "Both Pis have four cores. Watch the Pi 4 decode on one, two, three, then four of them. Each core raises " +
-          "the CPU wall, but the cores share one memory channel: at 1.8 GHz STREAM, the standard bandwidth test, measures " +
+        return "So far all four cores worked. Now the clock stays at 1.8 GHz and decode runs with one, two, three, " +
+          "then four threads, so one to four cores work. Each core raises the CPU wall, but the cores share one memory channel: STREAM, the standard bandwidth test, measures " +
           triad(1800, 1).toFixed(2) + " GB/s with one thread and only " + triad(1800, 4).toFixed(2) + " GB/s with four. " +
           "With one thread decode hits the CPU wall; with four, the memory wall. 4-bit decoding is fastest with " +
           best.threads + " threads, " + gainPct(four.median, best.median).toFixed(0) + "% faster than with four.";
@@ -910,10 +928,30 @@
     }
   }
 
+  // The settings a step runs on, and what it changes: "Pi 4 · 4-bit (Q4_0) · 4 cores · 0.6 → 0.9 GHz".
+  function stepSetup(step) {
+    const s = step.setup;
+    const all = [s].concat(step.sweep || []);
+    const threads = all.map((p) => p.threads).filter(Boolean);
+    const clocks = all.map((p) => p.mhz).filter((v) => v != null);
+    const lo = Math.min.apply(null, threads);
+    const hi = Math.max.apply(null, threads);
+    const parts = [
+      s.board === "pi5" ? "Pi 5" : "Pi 4",
+      s.quant === "Q8_0" ? "8-bit (Q8_0)" : "4-bit (Q4_0)",
+      lo === hi ? (hi === 1 ? "1 core" : hi + " cores") : lo + " → " + hi + " cores",
+      clocks.length > 1 ? (clocks[0] / 1000).toFixed(1) + " → " + ghz(clocks[clocks.length - 1]) : ghz(clocks[0])
+    ];
+    if (s.sdot) parts.push("faster kernel (model)");
+    if (s.dram) parts.push("twice the RAM bandwidth (model)");
+    return parts.join(" · ");
+  }
+
   function renderTour() {
     const step = STEPS[tour.index];
     $("tour-count").textContent = "Step " + (tour.index + 1) + " of " + STEPS.length;
     $("tour-title").textContent = step.title;
+    $("tour-setup").textContent = stepSetup(step);
     $("walls-step").textContent = "Step " + (tour.index + 1) + " of " + STEPS.length + " \u00b7 " + step.title;
     $("walls-step").hidden = tour.off;
     $("tour-text").textContent = step.text();

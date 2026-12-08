@@ -53,6 +53,7 @@
           <article class="tour" id="tour" aria-live="polite">
             <p class="tour-count"><span id="tour-count">Step 1 of 9</span><span class="tour-dots" id="tour-dots" aria-hidden="true"></span></p>
             <h2 id="tour-title">One token, one full read</h2>
+            <p class="tour-setup" id="tour-setup">Pi 4 · 4-bit (Q4_0) · 4 cores · 0.6 GHz</p>
             <p id="tour-text"></p>
             <p class="tour-off" id="tour-off" hidden>You changed the settings, so this text no longer matches the machine. Replay puts the step back.</p>
             <div class="tour-nav">
@@ -74,6 +75,7 @@
           <div class="rig-scroll"><svg id="rig" viewBox="0 0 760 330" role="img" aria-labelledby="rig-summary"></svg></div>
           <p class="fine rotate-hint">Turn the phone sideways, or swipe, to see the whole machine.</p>
           <p class="sr-only" id="rig-summary"></p>
+          <p class="fine rig-read" id="rig-read"></p>
           <div class="output">
             <div class="ticker" id="ticker" aria-hidden="true"></div>
             <dl class="counters">
@@ -109,10 +111,6 @@
 
   </main>
 
-  <footer class="colophon">
-    <p>One Raspberry Pi 4, uncooled, and one Raspberry Pi 5 with the official Active Cooler. One runtime, llama.cpp. One model family, Qwen3. The main result is batch size one. A run counts only if the clock stays within 3% of its pinned target, no throttle flag is raised, no new under-voltage is logged and the chip stays below 78 °C; on the Pi 5 it must also swap out no memory page. With that rule on both boards, cooling changes how many runs are discarded, not the valid values. Energy and multi-board inference were not measured.</p>
-    <p>Measured values are medians of valid runs from the study’s result tables. Model curves, forecasts and errors are labelled as modelled, pre-registered or post hoc. The file DATA_SOURCES.md beside this page lists where each number comes from.</p>
-  </footer>
   <script src="app.js"></script>
   <noscript>This page needs JavaScript to draw the instrument from data.json.</noscript>
 </body>
