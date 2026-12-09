@@ -51,8 +51,7 @@
   "model_name": "Qwen3-1.7B",
   "runtime": "llama.cpp",
   "knee_mhz": {
-   "Q4_0": 970.0,
-   "Q8_0": 430.0
+   "Q4_0": 970.0
   },
   "bytes_ratio": 1.8884338949781927,
   "model_params": {
@@ -60,8 +59,6 @@
    "eta": 0.9392943639566729,
    "omega": 0.8359999213478108
   },
-  "held_out_max_abs_pct": 8.322502024290632,
-  "held_out_cells": 9,
   "weight_gb": {
    "Q4_0": 0.968249344,
    "Q8_0": 1.82847488

@@ -12,7 +12,7 @@
   };
 
   let data = null;
-  // Numbers quoted from manuscript/numbers.tex, exported with data.json.
+  // Numbers the paper prints, exported with data.json from manuscript/numbers.tex; each matches the final PDF.
   let P = null;
 
   const $ = (id) => document.getElementById(id);
@@ -286,8 +286,8 @@
     const modelWord = onPi5() ? "post hoc model" : "model";
     rig.miniTitle.textContent = "Time for one token (" + modelWord + ")";
     rig.coreNote.textContent = "Busy and waiting: " + modelWord;
-    rig.ramFoot.textContent = "Model weights: " + m.size.toFixed(2) + " GB";
-    rig.ramFoot2.textContent = "They fill " + Math.round((m.size / b.ram_gb) * 100) + "% of the " + b.ram_gb + " GB";
+    rig.ramFoot.textContent = "Weights: " + m.size.toFixed(2) + " GB, loaded once";
+    rig.ramFoot2.textContent = "Every token reads all of them again";
 
     const h = Math.max(22, Math.min(84, 16 + m.capacity * 5.2));
     const top = PIPE_Y - h / 2;
@@ -325,7 +325,7 @@
       speed: (m.streamed * 10 * spacing) / lanes
     };
     rig.busTitle.textContent = "Weights to the cores: " + m.streamed.toFixed(2) + " GB/s";
-    rig.busUse.textContent = (onPi5() ? "post hoc limit " : "memory limit ") + m.capacity.toFixed(2) + " GB/s · " +
+    rig.busUse.textContent = (onPi5() ? "post hoc limit " : "model limit ") + m.capacity.toFixed(2) + " GB/s · " +
       Math.round(m.share * 100) + "% of it";
     if (m.bound === "memory") {
       rig.busNote.textContent = (m.share >= 0.995 ? "At" : "Near") + " the limit: weights cannot";
@@ -363,8 +363,8 @@
 
   // The two time bars in plain words. The bar times are the model's; the time per token is the model's T (Eq. 1:
   // the longer time plus the (1 - omega) share of the shorter that does not overlap), then the measured median.
-  // main.tex 172 and 392-393 (Pi 4: one memory channel shared by the cores; STREAM falls with more threads) and
-  // 535-536 (Pi 5 read-only bandwidth also falls from one to four threads).
+  // Paper III-A and V-B3 (Pi 4: one memory channel shared by the cores; STREAM falls with more threads) and V-D2
+  // (Pi 5 read-only bandwidth also falls from one to four threads).
   function barsInWords(m) {
     let text = (onPi5() ? "In the post hoc model" : "In the model") + ", one token needs " + ms(m.tc) +
       " of arithmetic from the cores and " + ms(m.tm) + " for the RAM to send all " + m.size.toFixed(2) +
@@ -404,11 +404,15 @@
     for (let i = used; i < rig.lastPackets; i += 1) rig.packets[i].setAttribute("visibility", "hidden");
     rig.lastPackets = used;
 
+    // The weights stay in RAM (light squares). A short band moves through them once per token: each token reads
+    // every weight again. It is a read, not a load, so the squares behind the band go back to resting.
     const scan = !still && current.rate <= FAST;
-    const lit = scan ? Math.floor(anim.phase * rig.modelCells) : -2;
+    const band = Math.max(3, Math.round(rig.modelCells / 5));
+    const lit = scan ? Math.floor(anim.phase * (rig.modelCells + band)) : -2;
     if (lit !== rig.lit) {
       for (let i = 0; i < rig.modelCells; i += 1) {
-        rig.cells[i].setAttribute("class", lit === -2 ? "cell model hot" : i < lit ? "cell read" : "cell model");
+        const reading = i <= lit && i > lit - band;
+        rig.cells[i].setAttribute("class", lit === -2 ? "cell model hot" : reading ? "cell read" : "cell model");
       }
       rig.lit = lit;
     }
@@ -553,7 +557,7 @@
     const bandwidth = onPi5()
       ? "the read-only benchmark (post hoc)"
       : "STREAM Triad" + (m.whatif && state.dram ? " × " + dramFactor() + " (model)" : "");
-    // Eq. 1 of the paper, with its names for the parameters (main.tex 260-272).
+    // Eq. 1 of the paper, with its names for the parameters (Section IV-C).
     $("w-formula").textContent =
       "CPU wall = ε × kernel rate × clock × threads × e(threads) ÷ weights = " + tok(m.compute) + " tokens/s. " +
       "ε = " + p.epsilon.toFixed(2) + " is the compute efficiency; the kernel rate and e(threads), its scaling with " +
@@ -722,7 +726,7 @@
     el("line", { x1: hereX, x2: hereX, y1: pad.t, y2: plotB, class: "roof-cursor" }, svg);
     el("circle", { cx: hereX, cy: hereY, r: 8, class: "roof-here " + m.bound }, svg);
     boxes.push([hereX - 10, hereX + 10, hereY - 10, hereY + 10]);
-    // The Pi 5 prediction written before the runs, for the one cell the paper quotes it for (main.tex 488-489).
+    // The Pi 5 prediction written before the runs, for the one cell the paper quotes it for (Section V-D1).
     const predicted = onPi5() && state.quant === "Q4_0" && t === 4 ? Number(P.fvBasePred) : null;
     if (predicted != null) {
       const px = xOf(2400);
@@ -789,12 +793,11 @@
             "speeds up with it.");
     }
     if (m.whatif) summary += " Faint dashes are today's walls.";
-    // main.tex 536-539: read bandwidth drops from 1.9 to 2.0 GHz at every thread count, four-thread decode with it,
-    // cause not known.
+    // Paper, Section V-D3: the post hoc model takes read-only bandwidth and the kernels the native build runs as the
+    // two ceilings. The final PDF says nothing about the 1.9 -> 2.0 GHz step, so the page does not either.
     if (onPi5()) {
       summary += " On the Pi 5 the walls use the post hoc rule, chosen after the runs: read-only bandwidth and the " +
-        "kernels llama.cpp runs there. The dip from 1.9 to 2.0 GHz is measured: read bandwidth drops there" +
-        (t === 4 ? ", and decode with it" : "") + "; its cause is not known.";
+        "kernels llama.cpp runs there.";
       if (predicted != null) {
         summary += " The red cross is the prediction written before the runs: " + P.fvBasePred + " tokens per second " +
           "at 2.4 GHz, against " + P.fvBaseMeas + " measured in the baseline.";
@@ -853,9 +856,10 @@
       (m.whatif ? "modelled" : "measured") + " rate. Each token reads the " + m.size.toFixed(2) + " GB of weights.";
     $("rig-summary").textContent =
       "RAM holds " + m.size.toFixed(2) + " GB of weights in " + b.ram_gb + " GB. Weights stream to the cores at " +
-      m.streamed.toFixed(2) + " GB/s against a memory limit of " + m.capacity.toFixed(2) + " GB/s. " + state.threads +
-      " of 4 cores work; in the model each is busy " + Math.round(m.busy * 100) + "% of every token. " + tok(m.rate) +
-      " tokens per second, " + m.bound + "-bound.";
+      m.streamed.toFixed(2) + " GB/s against the " + (onPi5() ? "post hoc model's" : "model's") + " memory limit of " +
+      m.capacity.toFixed(2) + " GB/s. " + state.threads + " of 4 cores work; in the model each is busy " +
+      Math.round(m.busy * 100) + "% of every token. " + tok(m.rate) + " tokens per second, " + m.bound + "-bound" +
+      (paperBound ? "." : " in the " + (onPi5() ? "post hoc model." : "model."));
     startMotion();
   }
 
@@ -879,57 +883,52 @@
     return (to / from - 1) * 100;
   }
 
-  // Every sentence here is checked against the paper as submitted (the Overleaf PDF of 2026-12-09); the line of
-  // manuscript/main.tex holding the same sentence is noted beside it. Numbers the paper does not state are not quoted.
+  // Every sentence here is checked against the paper as submitted (the Overleaf PDF of 2026-12-09); the section of
+  // that PDF holding the same statement is noted beside it. Numbers the paper does not state are not quoted.
   const STEPS = [
     {
       title: "One token, one full read",
       setup: { board: "pi4", quant: "Q4_0", threads: 4, mhz: 600, sdot: false, dram: false },
-      // main.tex 206 (one pass over all weights per token) and 410-411 (L2 refills = 1.02 x model size).
-      text: () => {
-        const b = data.meta.boards.pi4;
-        return "An LLM writes its answer one token at a time, a word or a piece of one; this is called decode. For " +
-          "every token the Pi reads every weight of the model out of RAM: " + data.meta.weight_gb.Q4_0.toFixed(2) +
-          " GB for 4-bit " + data.meta.model_name + ". The " + b.cache_label + " cache is far too small to keep them, " +
-          "so the next token reads them all again. The board's counters agree: per token, " +
-          data.meta.l2_reads_per_token.Q4_0.toFixed(2) + "× the model's size passes through the cache.";
-      }
+      // Paper III-C (one pass over all weights per token; the counters confirm every weight byte crosses the L2 once
+      // per token) and Table I (1 MB L2).
+      text: () =>
+        "An LLM writes its answer one token at a time. For every token the Pi reads all " +
+        data.meta.weight_gb.Q4_0.toFixed(2) + " GB of weights from RAM: the " + data.meta.boards.pi4.cache_label +
+        " cache is far too small to keep them. The board's counters confirm it."
     },
     {
       title: "Turn up the clock",
       setup: { board: "pi4", quant: "Q4_0", threads: 4, mhz: 600, sdot: false, dram: false },
       sweep: [{ mhz: 700 }, { mhz: 800 }, { mhz: 900 }],
-      // main.tex 375 (+51% for 50% more clock, compute-bound).
+      // Paper V-B2 (+51% for 50% more clock, compute-bound).
       text: () => {
         const a = pi4Cell("Q4_0", 600);
         const b = pi4Cell("Q4_0", 900);
-        return "Four threads keep all four cores working. From 0.6 to 0.9 GHz, " + gainPct(600, 900).toFixed(0) +
-          "% more clock gives " + gainPct(a.median, b.median).toFixed(0) + "% more tokens. Decode is on the CPU wall: " +
-          "the cores are the slower part, and the memory wall is still above. Each clock step raises the CPU wall, " +
-          "and the speed rises with it.";
+        return "From 0.6 to 0.9 GHz, " + gainPct(600, 900).toFixed(0) + "% more clock gives " +
+          gainPct(a.median, b.median).toFixed(0) + "% more tokens. The cores are the slower part: decode is on the " +
+          "CPU wall.";
       }
     },
     {
       title: "The knee: the walls cross",
       setup: { board: "pi4", quant: "Q4_0", threads: 4, mhz: 900, sdot: false, dram: false },
       sweep: [{ mhz: 1000 }],
-      // main.tex 54 and 387 (knee given by the model, about 0.97 GHz).
+      // Paper abstract, V-C1 and Fig. 2 (knee given by the model, about 0.97 GHz).
       text: () =>
-        "In the model the two walls cross near " + (data.meta.knee_mhz.Q4_0 / 1000).toFixed(2) + " GHz. This is " +
-        "the knee. Below it the cores are the slower part: decode is compute-bound. Above it the RAM is: decode is " +
-        "memory-bound. On the walls chart below, the copper and teal lines cross here."
+        "In the model the two walls cross near " + (data.meta.knee_mhz.Q4_0 / 1000).toFixed(2) + " GHz, the knee. " +
+        "Below it the cores set the pace; above it the RAM does."
     },
     {
       title: "The memory wall",
       setup: { board: "pi4", quant: "Q4_0", threads: 4, mhz: 1200, sdot: false, dram: false },
       sweep: [{ mhz: 1300 }, { mhz: 1400 }, { mhz: 1500 }, { mhz: 1600 }, { mhz: 1700 }, { mhz: 1800 }],
-      // main.tex 375-376 (+2.4% for 50% more clock, memory-bound).
+      // Paper V-B2 (+2.4% for 50% more clock, memory-bound).
       text: () => {
         const a = pi4Cell("Q4_0", 1200);
         const b = pi4Cell("Q4_0", 1800);
         return "From 1.2 to 1.8 GHz, " + gainPct(1200, 1800).toFixed(0) + "% more clock buys only " +
-          gainPct(a.median, b.median).toFixed(1) + "% more tokens. Decode has hit the memory wall: the cores wait for weights. " +
-          "The CPU wall keeps rising with the clock, but it no longer sets the speed.";
+          gainPct(a.median, b.median).toFixed(1) + "% more tokens. Decode has hit the memory wall: the cores wait " +
+          "for the weights.";
       }
     },
     {
@@ -937,90 +936,74 @@
       setup: { board: "pi4", quant: "Q4_0", threads: 1, mhz: 1800, sdot: false, dram: false, sweep: "threads" },
       sweep: [{ threads: 2 }, { threads: 3 }, { threads: 4 }, { threads: 3 }],
       pace: 1200,
-      // main.tex 172 and 187 (four cores, one LPDDR4 interface), 392-393 (STREAM 4.87 -> 3.87 GB/s, threads contend
-      // for one channel), 397-398 (best 3, +7%), 415-416 (one thread compute-bound, four threads memory-bound) and
-      // 433-435 (involuntary context switches rise from three to four threads, consistent with preemption when no core
-      // is left idle; not separated from DRAM contention).
+      // Paper III-A (one LPDDR4 channel shared by four cores), V-B3 (STREAM 4.87 -> 3.87 GB/s, threads contend
+      // for one channel) and V-B4 (best 3, +7%). The lamp shows the bound as the sweep runs (V-B6: one thread
+      // compute-bound, four threads memory-bound).
       text: () => {
         const best = data.threads
           .filter((row) => row.quant === "Q4_0")
           .reduce((a, b) => (b.median > a.median ? b : a));
         const four = pi4Threads("Q4_0", 4);
-        return "So far decode used four threads, one per core. Now the threads go from one to four, at 1.8 GHz. " +
-          "Each thread puts one more core to work, so the CPU wall rises. But the cores share one " +
-          "memory channel and together get less from it (STREAM, a bandwidth test: " + triad(1800, 1).toFixed(2) +
-          " GB/s with one thread, " + triad(1800, 4).toFixed(2) + " with four), so the memory wall sinks. One " +
-          "thread is on the CPU wall; four are on the memory wall. 4-bit is fastest with " + best.threads +
-          " threads, " + gainPct(four.median, best.median).toFixed(0) + "% faster than with four. With four, no " +
-          "core is left idle and the threads are interrupted more often; the runs do not separate this from the " +
-          "shared channel.";
+        return "More threads put more cores to work, but they share one memory channel, which delivers less as they " +
+          "compete (STREAM: " + triad(1800, 1).toFixed(2) + " GB/s with one thread, " + triad(1800, 4).toFixed(2) +
+          " with four). " + ["One", "Two", "Three", "Four"][best.threads - 1] + " threads are fastest, " +
+          gainPct(four.median, best.median).toFixed(0) +
+          "% faster than four.";
       }
     },
     {
       title: "Bigger weights, fewer tokens",
       setup: { board: "pi4", quant: "Q8_0", threads: 4, mhz: 1800, sdot: false, dram: false },
-      // main.tex 200 (968 MB, 1.83 GB), 372 (speed follows the bytes read), 377 (1.81x at 1.8 GHz), 54 (Q8_0 memory-bound throughout).
+      // Paper III-B (968 MB, 1.83 GB), V-B1 (1.89x size ratio, throughput follows the bytes read), V-B2 (1.81x at
+      // 1.8 GHz) and V-C1 (Q8_0 memory-bound throughout).
       text: () =>
         "8-bit weights are " + data.meta.weight_gb.Q8_0.toFixed(2) + " GB, " + data.meta.bytes_ratio.toFixed(2) +
-        "× the bytes of 4-bit. At 1.8 GHz, 4-bit writes " + q4OverQ8(1800).toFixed(2) + "× as many tokens per " +
-        "second: the speed follows the bytes read. 8-bit is memory-bound at every clock from 0.6 to 1.8 GHz: its " +
-        "memory wall is the lower one throughout, so the walls do not cross."
+        "× the bytes of 4-bit, and at 1.8 GHz 4-bit is " + q4OverQ8(1800).toFixed(2) + "× faster: speed follows " +
+        "the bytes read. 8-bit is memory-bound at every clock."
     },
     {
       title: "A faster CPU kernel barely helps",
       setup: { board: "pi4", quant: "Q4_0", threads: 4, mhz: 1800, sdot: true, dram: false },
-      // main.tex 172-173 (no SDOT on the A72) and 470-471 (1.64x faster int8 kernel adds 3%).
+      // Paper III-A (no SDOT on the A72) and V-C3 (1.64x faster int8 kernel adds 3%).
       text: () =>
-        "The Pi 4's cores lack SDOT, an instruction for 8-bit dot products, so each one takes several instructions. " +
-        "In the model, making that arithmetic code (the kernel) " + sdotFactor().toFixed(2) + "× faster lifts the " +
-        "CPU wall, but at 1.8 GHz decode is on the memory wall, so 4-bit decode gains only " + P.pfSdotGain + "%."
+        "The Pi 4's cores lack SDOT, an instruction for 8-bit dot products. In the model, a " +
+        sdotFactor().toFixed(2) + "× faster kernel adds only " + P.pfSdotGain + "% at 1.8 GHz: decode is on the " +
+        "memory wall, not the CPU wall."
     },
     {
       title: "Faster RAM lifts the memory wall",
       setup: { board: "pi4", quant: "Q4_0", threads: 4, mhz: 600, sdot: false, dram: true },
       sweep: [700, 800, 900, 1000, 1100, 1200, 1300, 1400, 1500, 1600, 1700, 1800].map((mhz) => ({ mhz: mhz })),
       pace: 420,
-      // main.tex 471 (doubling DRAM bandwidth adds 70%), 194 (8 GB) and 614-616, 691 (native Qwen3-4B Q8_0 on the
-      // 8 GB Pi 5 keeps a repacked copy besides the mapped file, about twice the weights; every attempt swapped pages
-      // out, inferred from the memory counters).
-      text: () => {
-        const b = data.meta.boards.pi4;
-        const w = data.meta.weight_gb.Q4_0;
-        return "In the model, twice the RAM bandwidth lifts the memory wall, and 4-bit decode at 1.8 GHz gains " +
-          P.pfDramGain + "%. What counts is how fast the RAM delivers, not how much it holds: the " + w.toFixed(2) +
-          " GB of weights fill " + Math.round((w / b.ram_gb) * 100) + "% of the " + b.ram_gb + " GB. Size did " +
-          "matter once: on the 8 GB Pi 5, llama.cpp's native 8-bit build of the larger Qwen3-4B kept about two " +
-          "copies of its 4.27 GB of weights in memory, and the memory counters show every attempt swapping pages out.";
-      }
+      // Paper V-C3 (doubling DRAM bandwidth adds 70%, a 1.64x kernel 3%) and VII (the model ranks DRAM bandwidth far
+      // above a new instruction).
+      text: () =>
+        "In the model, twice the RAM bandwidth adds " + P.pfDramGain + "% at 1.8 GHz, against " + P.pfSdotGain +
+        "% for the faster kernel. The model ranks memory bandwidth far above a new instruction."
     },
     {
       title: "The Pi 5 beat the prediction",
       setup: { board: "pi5", quant: "Q4_0", threads: 4, mhz: 2400, sdot: false, dram: false },
-      // main.tex 173-174 and 191 (A76, faster memory system, LPDDR4X-4267) and 488-490 (6.81 predicted, 11.75
-      // measured; all 32 cells of the clock sweep, thread sweep and baseline too low, 39.4% on average).
-      text: () => {
-        const pi5 = data.pi5.h1.find((row) => row.quant === "Q4_0" && row.f_mhz === 2400);
-        return "The Pi 5 has faster RAM and newer cores. Before the decode runs, the model fitted on the Pi 4 " +
-          "predicted " + P.fvBasePred + " tokens per second for 4-bit at 2.4 GHz and four threads. The board measured " +
-          P.fvBaseMeas + " (" + tok(pi5.median) + " in the clock sweep shown here). All " + P.fvMainCells +
-          " predictions in the clock sweep, thread sweep and baseline were too low, by " + P.fvMainBias +
-          "% on average.";
-      }
+      // Paper V-D1 (6.81 predicted, 11.75 measured; all 32 cells of the clock sweep, thread sweep and baseline too
+      // low, 39.4% on average). The readout shows the clock-sweep median, a point of Fig. 7 the paper does not print,
+      // so the text quotes only the baseline value the paper prints.
+      text: () =>
+        "Before the decode runs, the Pi 4 model predicted " + P.fvBasePred + " tokens per second for the Pi 5 " +
+        "at 2.4 GHz. The board measured " + P.fvBaseMeas + " in its baseline run. All " +
+        P.fvMainCells + " clock, thread and baseline predictions were too low, by " + P.fvMainBias + "% on average."
     },
     {
       title: "Why the prediction missed",
       setup: { board: "pi5", quant: "Q4_0", threads: 4, mhz: 1500, sdot: false, dram: false },
       sweep: [1600, 1700, 1800, 1900, 2000, 2100, 2200, 2300, 2400].map((mhz) => ({ mhz: mhz })),
       pace: 450,
-      // main.tex 532-543 (STREAM writes while decode reads; the native build repacks most weight tensors and runs other
-      // kernels) and 561-566 (post hoc: nothing refitted, mean error 2.6% over 56 cells, largest 10.3%). The walls
-      // not crossing is the post hoc model's reading, and the step says so.
+      // Paper V-D2 (STREAM writes while decode reads; the native build repacks most weight tensors and runs other
+      // kernels), V-D3 (post hoc: nothing refitted, mean error 2.6% over the 56 decode cells) and V-D6 ("two
+      // benchmarks that measured the wrong thing on the A76").
       text: () =>
-        "The two benchmarks behind the walls did not match decode on the Pi 5. STREAM also writes, while decode only " +
-        "reads. The kernel test timed code that llama.cpp mostly does not use there. After the runs, with both " +
-        "replaced by benchmarks that match decode and nothing refitted, the same model is off by " + P.fvPhBothAll +
-        "% on average over all 56 decode cells. In this post hoc model the walls do not meet: with four threads " +
-        "the RAM is the slower part at every clock."
+        "Two benchmarks measured the wrong thing: STREAM also writes, but decode only reads, and the " +
+        "kernel test timed code llama.cpp mostly does not run here. With matching benchmarks and nothing refitted, " +
+        "the model is off by " + P.fvPhBothAll + "% on average (post hoc)."
     }
   ];
 
@@ -1218,37 +1201,17 @@
     document.addEventListener("keydown", (event) => {
       if (event.target instanceof Element && event.target.matches("input, textarea, select")) return;
       if (event.metaKey || event.ctrlKey || event.altKey) return;
+      // Keys only move through the tour, as on a slide deck; a presentation clicker sends PageDown/PageUp or the
+      // arrows. No key changes a setting, so a stray key press cannot leave the tour.
       const key = event.key;
-      if (anim.inView && (key === "PageDown" || key === "n" || key === "N")) {
+      if (!anim.inView) return;
+      if (key === "PageDown" || key === "ArrowRight" || key === "n" || key === "N") {
         event.preventDefault();
         nextStep();
-        return;
-      }
-      if (anim.inView && (key === "PageUp" || key === "p" || key === "P")) {
+      } else if (key === "PageUp" || key === "ArrowLeft" || key === "p" || key === "P") {
         event.preventDefault();
         prevStep();
-        return;
       }
-      const before = JSON.stringify(state);
-      if (key === "ArrowRight") {
-        state.freqIndex = Math.min(freqs().length - 1, state.freqIndex + 1);
-        state.threads = 4;
-        state.sweep = "clock";
-      } else if (key === "ArrowLeft") {
-        state.freqIndex = Math.max(0, state.freqIndex - 1);
-        state.threads = 4;
-        state.sweep = "clock";
-      } else if (key === "q" || key === "Q") {
-        state.quant = state.quant === "Q4_0" ? "Q8_0" : "Q4_0";
-      } else if (["1", "2", "3", "4"].includes(key)) {
-        pickThreads(Number(key));
-      } else {
-        return;
-      }
-      event.preventDefault();
-      if (JSON.stringify(state) === before) return;
-      leaveTour();
-      render();
     });
   }
 
