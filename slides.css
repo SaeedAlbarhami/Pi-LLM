@@ -43,6 +43,10 @@
   .slide { overflow-x: auto; }
 }
 .slide-fit { position: relative; margin: 0 auto; }
+/* a slide reached with the clicker fades up in place, as the deck's screens do (slides.js showSlide) */
+.slide-fit.entering { animation: slide-enter 260ms ease-out; }
+@keyframes slide-enter { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .slide-fit.entering { animation: none; } }
 .slide-canvas {
   position: absolute;
   left: 0;

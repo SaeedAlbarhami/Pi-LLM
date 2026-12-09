@@ -876,19 +876,6 @@
     drawMotion();
     renderWalls(m);
     renderFormula(m);
-    $("m-sdot-x").textContent = sdotFactor().toFixed(2);
-    ["m-sdot", "m-dram"].forEach((id) => {
-      const button = $(id);
-      button.disabled = onPi5();
-      button.setAttribute("aria-pressed", (id === "m-sdot" ? state.sdot : state.dram) && !onPi5() ? "true" : "false");
-    });
-    const today = combine(m.cell.compute_tok_s, m.cell.memory_tok_s);
-    $("levers-note").textContent = onPi5()
-      ? "The what-ifs use the Pi 4 model, so they are off here: the Pi 5 is a real board with faster RAM and newer cores."
-      : m.whatif
-        ? "In the model: " + (m.rate / today).toFixed(2) + "× today's " + tok(today) + " tok/s (measured today: " +
-          tok(m.cell.median) + ")."
-        : "";
     $("ticker-note").textContent =
       "Each chip is one token of a sample sentence, split with the " + data.meta.model_name +
       " tokenizer. The sentence is ours, not model output; the chips appear at the " +
@@ -971,7 +958,7 @@
     return state.threads === 4 ? "at 1.8 GHz" : "at 1.8 GHz with four threads";
   }
 
-  const WHATIF_OFF = "The what-ifs use the Pi 4 model, so they are off on the Pi 5; pick the Pi 4 to try them.";
+  const WHATIF_OFF = "The what-ifs use the Pi 4 model, so they are off on the Pi 5; pick the Pi 4 to see this one.";
 
   // Every sentence here is checked against the paper as submitted (the Overleaf PDF of 2026-12-09); the section of
   // that PDF holding the same statement is noted beside it. Every number quoted is printed in that PDF; readings the
@@ -1398,14 +1385,6 @@
       state.sweep = "clock";
       render();
     });
-    $("m-sdot").addEventListener("click", user(() => {
-      state.sdot = !state.sdot;
-      if (state.sdot) state.dram = false;
-    }));
-    $("m-dram").addEventListener("click", user(() => {
-      state.dram = !state.dram;
-      if (state.dram) state.sdot = false;
-    }));
     $("c-reset").addEventListener("click", resetOutput);
     $("c-run").addEventListener("click", () => setRunning(!anim.running));
     $("tour-next").addEventListener("click", nextStep);
@@ -1472,6 +1451,11 @@
   function goSection(index) {
     const target = sectionList()[index];
     if (!target) return false;
+    // The team's slides after the tour change as in their deck (slides.js): shown in place, fading up.
+    if (target.matches("main .slide") && window.showSlide) {
+      window.showSlide(target);
+      return true;
+    }
     // The machine is shown as the page used to open on it: from the header above the dock.
     const to = target.id === "machine" ? document.querySelector(".top") : target;
     to.scrollIntoView({ behavior: scrollMode(), block: "start" });

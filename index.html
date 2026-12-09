@@ -157,12 +157,6 @@
             </dl>
           </div>
           <p class="fine" id="ticker-note"></p>
-          <div class="levers" role="group" aria-label="What if the hardware changed">
-            <span class="levers-label">What if <span class="tag tag-model">modelled</span></span>
-            <button type="button" id="m-sdot" aria-pressed="false">Faster arithmetic ×<span id="m-sdot-x"></span></button>
-            <button type="button" id="m-dram" aria-pressed="false">Twice the RAM bandwidth</button>
-            <span class="fine" id="levers-note"></span>
-          </div>
         </div>
       </div>
 
@@ -170,7 +164,7 @@
         <p class="walls-step" id="walls-step"></p>
         <div class="walls-head">
           <h3 class="card-title">Two walls: the CPU and the memory <span class="tag" id="roof-tag">measured + modelled</span></h3>
-          <p class="fine walls-lede">Every token needs both: the cores must do the arithmetic, and the RAM must deliver all the weights. The slower of the two is the wall the speed runs into. Change the clock, the threads, the weights or a what-if, and watch which wall it is.</p>
+          <p class="fine walls-lede">Every token needs both: the cores must do the arithmetic, and the RAM must deliver all the weights. The slower of the two is the wall the speed runs into. Change the clock, the threads or the weights, and watch which wall it is.</p>
         </div>
         <div class="chart-scroll"><svg id="roof-chart" role="img" aria-labelledby="roof-summary"></svg></div>
         <p class="fine rotate-hint">Swipe the chart sideways to see all of it.</p>

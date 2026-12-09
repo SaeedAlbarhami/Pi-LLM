@@ -890,10 +890,27 @@
     b.addEventListener("click", () => {
       const target = $(OUTLINE[b.dataset.goto]);
       const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-      if (target) target.scrollIntoView({ behavior: still ? "auto" : "smooth", block: "start" });
+      if (target && target.matches(TEAM)) showSlide(target);
+      else if (target) target.scrollIntoView({ behavior: still ? "auto" : "smooth", block: "start" });
       b.blur();
     });
   }
+  // The team's slides (those after the tour) change as the deck's screens do: the next slide is shown in place at once,
+  // with no scroll through the page between, and fades up over 260 ms (the deck's "enter"). app.js calls this when
+  // the clicker or the arrow keys go to one of them, and the outline's buttons do; a mouse or trackpad still scrolls.
+  const TEAM = "main .slide";
+  function showSlide(slide) {
+    const root = document.documentElement;
+    root.style.scrollBehavior = "auto";
+    slide.scrollIntoView({ block: "start" });
+    root.style.scrollBehavior = "";
+    const fit = $(".slide-fit", slide);
+    fit.classList.remove("entering");
+    void fit.offsetWidth;
+    fit.classList.add("entering");
+    track();
+  }
+  window.showSlide = showSlide;
   // Entering a slide draws its figures again (as the deck does when it shows a slide, which also resets the race) and
   // plays the SDOT / FP16 animation on "problem"; leaving the race stops it.
   let shown = -1;
