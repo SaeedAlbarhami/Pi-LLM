@@ -131,8 +131,9 @@ a:hover { color: var(--ink); }
   cursor: pointer;
 }
 .seg button[aria-pressed="true"] { background: var(--ink); color: var(--bg-raise); }
-.clock { display: flex; align-items: center; gap: 0.7rem; flex: 1; min-width: 240px; color: var(--muted); font-size: 0.85rem; }
+.clock { display: flex; align-items: center; gap: 0.7rem; flex: 1; min-height: 2.4rem; color: var(--muted); font-size: 0.85rem; }
 .clock strong { color: var(--ink); min-width: 5.2rem; font-weight: 500; }
+#clock-label { width: 9em; flex: none; line-height: 1.2; }
 input[type="range"] {
   flex: 1;
   accent-color: var(--memory);
@@ -361,6 +362,9 @@ h3 { font-size: 1.7rem; margin: 0 0 0.4rem; }
   #rig { min-width: 660px; }
   .rotate-hint { display: block; }
   .dock { position: static; }
+  input[type="range"] { min-width: 80px; }
+  .clock strong { min-width: 4.2rem; }
+  #clock-label { width: 7.5em; }
   .chart-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
   #roof-chart { min-width: 820px; }
 }
@@ -402,7 +406,7 @@ h3 { font-size: 1.7rem; margin: 0 0 0.4rem; }
 }
 
 /* The two walls */
-.walls { margin-top: 1rem; padding-bottom: 0.6rem; }
+.walls { margin-top: 1rem; padding-bottom: 0.6rem; scroll-margin-top: 5.5rem; }
 .walls-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.2rem 2rem; }
 .walls-lede { margin: 0 0 0.3rem; max-width: 70ch; }
 .walls-step { margin: 0 0 0.35rem; font: 600 0.72rem var(--sans); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
@@ -419,5 +423,8 @@ h3 { font-size: 1.7rem; margin: 0 0 0.4rem; }
 .wall-hit.compute { stroke: var(--compute); }
 .wall-hit.memory { stroke: var(--memory); }
 .wall-callout { font: 600 14px var(--sans); paint-order: stroke; stroke: var(--bg-raise); stroke-width: 5px; stroke-linejoin: round; }
+.no-knee { font: 500 13px var(--sans); fill: var(--ink); paint-order: stroke; stroke: var(--bg-raise); stroke-width: 4px; stroke-linejoin: round; }
+.roof-predicted { stroke: var(--miss); stroke-width: 2.6; stroke-linecap: round; }
+.roof-predicted-label { font: 600 13px var(--sans); fill: var(--miss); paint-order: stroke; stroke: var(--bg-raise); stroke-width: 4px; stroke-linejoin: round; }
 .wall-callout.compute { fill: var(--compute); }
 .wall-callout.memory { fill: var(--memory); }
