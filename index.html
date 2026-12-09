@@ -7,9 +7,68 @@
   <meta name="description" content="An interactive reading of what limits quantized LLM decoding on a Raspberry Pi 4, and a pre-registered transfer test on a Raspberry Pi 5.">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="slides.css">
 </head>
 <body>
   <a class="skip" href="#machine">Skip to the machine</a>
+  <!-- Before the tour: the title and outline slides of the team's deck, drawn like the slides after it. -->
+  <div class="opening">
+    <section class="slide" id="start"><div class="slide-fit"><div class="slide-canvas screen title-screen">
+      <p class="course-kicker">Course presentation · United Arab Emirates University</p>
+      <h1>What limits LLM inference on a Raspberry&nbsp;Pi, and two edits that make it faster</h1>
+      <p class="lede">A study of what bounds quantized LLM decoding on a Raspberry&nbsp;Pi&nbsp;4, with a pre-registered
+        transfer test on a Raspberry&nbsp;Pi&nbsp;5; then two rewrites of llama.cpp's slow fallbacks for the Pi&nbsp;4,
+        pushed further with a 4×N int16 GEMM and multi-query KV-cache&nbsp;v2.</p>
+      <p class="authors">Muhammad Khan · Rami Moustafa · Saeed Thabit</p>
+      <dl class="colophon">
+        <div><dt>Boards</dt><dd>Raspberry Pi 4 (Cortex-A72) and Pi 5 (Cortex-A76)</dd></div>
+        <div><dt>Model</dt><dd>Qwen3-1.7B, 4-bit and 8-bit</dd></div>
+        <div><dt>Runtime</dt><dd>llama.cpp <span class="mono">libggml-cpu</span>, commit <span class="mono">f74e2fa</span></dd></div>
+        <div><dt>Evidence</dt><dd>the paper's sweeps, 744 patch runs (0 discarded) and v2 prototypes</dd></div>
+      </dl>
+      <p class="hint">→ / PageDown next &nbsp;·&nbsp; ← / PageUp back &nbsp;·&nbsp; T table or chart &nbsp;·&nbsp; Home / End</p>
+    </div></div></section>
+
+    <section class="slide" id="outline"><div class="slide-fit"><div class="slide-canvas screen">
+      <h2>Outline</h2>
+      <div class="outline">
+        <div class="outline-part">
+          <p class="part-no">Part I</p>
+          <h3>What limits it?</h3>
+          <p class="part-sub">The study: compute or memory, on the Pi 4 and the Pi 5</p>
+          <ul>
+            <li><button type="button" data-goto="machine">The machine and its two walls</button><span>ten steps, live data</span></li>
+            <li><button type="button" data-goto="pi5">The Pi 5 transfer test</button><span>why the prediction missed</span></li>
+            <li><button type="button" data-goto="idle">Putting idle compute to work</button><span>batching, speculative decoding</span></li>
+            <li><button type="button" data-goto="findings">Findings and limitations</button><span>four questions, four answers</span></li>
+          </ul>
+        </div>
+        <div class="outline-part">
+          <p class="part-no">Part II</p>
+          <h3>Two edits to llama.cpp</h3>
+          <p class="part-sub">Rewriting the Pi 4's slow fallbacks, then v2</p>
+          <ul>
+            <li><button type="button" data-goto="problem">The problem</button><span>SDOT and FP16, missing on the A72</span></li>
+            <li><button type="button" data-goto="fix1">Fix 1 · int16 dot products</button><span>prompt reading, guess-and-check</span></li>
+            <li><button type="button" data-goto="fix2">Fix 2 · FP16-free attention</button><span>long conversations</span></li>
+            <li><button type="button" data-goto="v2">v2 · 4×N GEMM and KV-cache v2</button><span>and the race</span></li>
+          </ul>
+        </div>
+        <div class="outline-part">
+          <p class="part-no">Part III</p>
+          <h3>Headroom and checks</h3>
+          <p class="part-sub">What is left, and is it still right?</p>
+          <ul>
+            <li><button type="button" data-goto="ceiling">The hardware ceiling</button><span>where the next gains are</span></li>
+            <li><button type="button" data-goto="checks">Same answers, checked</button><span>bit-identical, float64</span></li>
+            <li><button type="button" data-goto="upstream">A contribution to llama.cpp</button><span>what we could send upstream</span></li>
+            <li><button type="button" data-goto="takeaways">Takeaways</button><span>and questions</span></li>
+          </ul>
+        </div>
+      </div>
+    </div></div></section>
+  </div>
+
   <header class="top">
     <a class="brand" href="#machine">Compute or memory?</a>
     <p class="authors">Muhammad Khan · Rami Moustafa · Saeed Thabit · United Arab Emirates University</p>
@@ -18,7 +77,7 @@
       <a href="#walls">Walls</a>
       <a href="#miss">Why it missed</a>
       <a href="#idle">Idle compute</a>
-      <a href="#summary">Summary</a>
+      <a href="#findings">Summary</a>
     </nav>
   </header>
 
@@ -124,81 +183,715 @@
     </section>
   </div>
 
-    <!-- Three closing sections, written from the paper (the Overleaf PDF of 2026-12-09). The figures are cut from
-         that PDF unchanged; every number in the text is printed there. Paper sections: V-D2, V-D3 (Pi 5 evidence);
-         V-B8 to V-B10, Table III (idle compute); V-C, V-D4 to V-D6, VI, VII (summary). -->
-    <section class="chapter" id="miss" aria-labelledby="miss-title">
-      <p class="kicker">Why the Pi 5 prediction missed · Pi 5 · checked after the runs</p>
-      <h2 id="miss-title">Two tests measured the wrong thing</h2>
-      <p class="chapter-lede">The model's form carried over to the Pi 5, but its two inputs, measured as on the Pi 4, did not: the memory test and the kernel test do not measure what decoding uses on the Pi 5's cores. Predictions that do not rest on the two walls held: KV-cache decoding, which takes its weight time from measured decoding, was off by 3.3% on average.</p>
+    <!-- After the tour: the team's slide deck from "Two tests measured the wrong thing" to the end, its content as is,
+         drawn in this page's style (slides.css) and scaled to the screen by slides.js, one slide per section. -->
+    <!-- Paper sections V-D2, V-D3 (Pi 5 evidence). Figures are cut from the paper PDF unchanged. -->
+    <section class="slide" id="miss"><div class="slide-fit"><div class="slide-canvas screen">
+      <p class="kicker">Why the Pi 5 prediction missed · checked after the runs</p>
+      <h2 class="tight">Two tests measured the wrong thing</h2>
+      <p class="lede-s">The model's form carried over to the Pi&nbsp;5, but its two inputs, measured as on the Pi&nbsp;4, did not:
+        the memory test and the kernel test do not measure what decoding uses on the Pi&nbsp;5's cores. Predictions that do not
+        rest on the two walls held: KV-cache decoding was off by 3.3% on average.</p>
       <div class="evidence">
-        <figure class="fig-card">
-          <h3 class="card-title">The memory test also writes; decoding only reads <span class="tag post">exploratory</span></h3>
-          <p>All four STREAM kernels write, while decoding only reads its weights. At 2.4 GHz, the bandwidth of a test that only reads falls only from 14.14 to 12.76 GB/s from one to four threads, while STREAM Triad falls from 12.06 to 7.42. Decoding's weight stream follows the read curve.</p>
-          <img src="figures/fig8-pi5-bandwidth.png" width="1253" height="893" loading="lazy" alt="Line chart for the Pi 5 at 2.4 GHz: bandwidth in GB/s against one to four threads. The read-only line is on top, falling from 14.14 to 12.76 GB/s. Write-only, copy and STREAM Triad are lower, and STREAM Triad falls furthest, from 12.06 to 7.42 GB/s. Decoding's weight stream, for 4-bit and for 8-bit, follows the read-only line.">
-          <figcaption class="fine">Fig. 8 of the paper. Pi 5, measured (exploratory), 2.4 GHz: bandwidth by access pattern against threads, with decoding's weight-streaming rate. Q4_0 is the 4-bit format, Q8_0 the 8-bit.</figcaption>
+        <figure class="paper-fig">
+          <h3>The memory test also writes; decoding only reads <span class="tag post">exploratory</span></h3>
+          <p>At 2.4&nbsp;GHz, a test that only reads falls from 14.14 to 12.76&nbsp;GB/s from one to four threads, while
+            STREAM Triad falls from 12.06 to 7.42. Decoding's weight stream follows the read curve.</p>
+          <div class="img"><img src="figures/fig8-pi5-bandwidth.png" width="1253" height="893" alt="Pi 5 at 2.4 GHz: bandwidth against one to four threads. Read-only falls from 14.14 to 12.76 GB/s; STREAM Triad falls furthest, from 12.06 to 7.42 GB/s. Decoding's weight stream, 4-bit and 8-bit, follows the read-only line."></div>
+          <figcaption>Fig. 8 of the paper. Pi 5, 2.4&nbsp;GHz: bandwidth by access pattern against threads, with decoding's weight-streaming rate.</figcaption>
         </figure>
-        <figure class="fig-card">
-          <h3 class="card-title">The kernel test timed code the native build mostly does not run <span class="tag post">exploratory</span></h3>
-          <p>With one thread, native 4-bit decoding streams 11.19 GB/s of weights, more than twice the 5.12 GB/s of the kernel the test timed. On a core with a dot-product instruction for 8-bit integers (SDOT), the native build of llama.cpp repacks most weights at load time and runs other kernels; timed directly, these reach 12.16 GB/s (4-bit) and 26.35 GB/s (8-bit). The Pi 4, and the Pi 5 builds without SDOT, repack nothing, so there the test timed the right kernel.</p>
-          <img src="figures/fig9-pi5-kernels.png" width="1265" height="649" loading="lazy" alt="Bar chart for the Pi 5, one thread at 2.4 GHz, in GB/s of weights. 4-bit: plain kernel 5.1, repacked kernel 12.2, decoding measured 11.2. 8-bit: plain kernel 12.2, repacked kernel 26.3, decoding measured 12.8.">
-          <figcaption class="fine">Fig. 9 of the paper. Pi 5, measured (exploratory), one thread, 2.4 GHz: plain kernel, repacked kernel and measured decoding.</figcaption>
+        <figure class="paper-fig">
+          <h3>The kernel test timed code the native build mostly skips <span class="tag post">exploratory</span></h3>
+          <p>With one thread, native 4-bit decoding streams 11.19&nbsp;GB/s, twice the 5.12 of the timed kernel. With SDOT the
+            build repacks most weights at load and runs other kernels: 12.16&nbsp;GB/s (4-bit), 26.35 (8-bit).</p>
+          <div class="img"><img src="figures/fig9-pi5-kernels.png" width="1265" height="649" alt="Pi 5, one thread at 2.4 GHz, GB/s of weights. 4-bit: plain kernel 5.1, repacked 12.2, decoding 11.2. 8-bit: plain 12.2, repacked 26.3, decoding 12.8."></div>
+          <figcaption>Fig. 9 of the paper. Pi 5, one thread, 2.4&nbsp;GHz: plain kernel, repacked kernel and measured decoding.</figcaption>
         </figure>
       </div>
-      <p class="verdict"><span class="tag post">post hoc</span> With the read-only test as the memory wall and the kernels the build actually runs as the CPU wall, and nothing refitted, the model fits all 56 Pi 5 decoding cells within 2.6% on average (largest 10.3%), against 38.3% as registered; the read-only test alone brings it to 6.4%. This fix was chosen after seeing the Pi 5 data, so it is not a prediction.</p>
-    </section>
+      <p class="posthoc"><span class="tag post">post hoc</span> With the read-only test as the memory wall and the kernels the
+        build runs as the CPU wall, nothing refitted, the model fits all 56 Pi&nbsp;5 decoding cells within
+        <b>2.6%</b> on average (largest 10.3%), against 38.3% as registered. Chosen after seeing the data: not a prediction.</p>
+    </div></div></section>
 
-    <section class="chapter" id="idle" aria-labelledby="idle-title">
+    <!-- Paper sections V-B8 to V-B10, Table III (idle compute). -->
+    <section class="slide" id="idle"><div class="slide-fit"><div class="slide-canvas screen">
       <p class="kicker">Using idle compute · Pi 4 · batching and speculative decoding</p>
-      <h2 id="idle-title">Putting idle compute to work</h2>
-      <p class="chapter-lede">Batching and speculative decoding turn idle compute into throughput. Both were measured on the Pi 4: batching up to 4.2× and speculative decoding up to 1.72×, with the wins predicted in advance.</p>
+      <h2 class="tight">Putting idle compute to work</h2>
+      <p class="lede-s">Above the knee the cores wait for the RAM. Batching and speculative decoding turn that idle compute into
+        throughput: on the Pi&nbsp;4, batching up to 4.2× and speculative decoding up to 1.72×, with the wins predicted in advance.</p>
       <div class="evidence wide-first">
-        <figure class="fig-card">
-          <h3 class="card-title">Batching: one read of the weights, several tokens <span class="tag">measured + modelled</span></h3>
-          <p>Processing k tokens per pass over the weights raises throughput at 1.8 GHz by 4.2× (8-bit) and 2.3× (4-bit) at k = 32 over k = 1. The model, extended to batches and not refitted to these data, predicts these curves with 4.2% mean error.</p>
-          <img src="figures/fig5-batching.png" width="2087" height="983" loading="lazy" alt="Three line charts for the Pi 4, at 0.6, 1.0 and 1.8 GHz: tokens per second against tokens per weight pass k, from 1 to 32, for 4-bit and 8-bit, with the model dashed. Throughput rises with k at every clock, most at 1.8 GHz, and 8-bit moves ahead of 4-bit from about k = 6, 8 and 16 at 0.6, 1.0 and 1.8 GHz respectively.">
-          <figcaption class="fine">Fig. 5 of the paper. Pi 4, measured and modelled: throughput against tokens per weight pass k at three clocks. Dashed: the model, not refitted to these data. Q4_0 is the 4-bit format, Q8_0 the 8-bit.</figcaption>
+        <figure class="paper-fig">
+          <h3>Batching: one read of the weights, several tokens <span class="tag">measured + modelled</span></h3>
+          <p>k tokens per pass over the weights raise throughput at 1.8&nbsp;GHz by 4.2× (8-bit) and 2.3× (4-bit)
+            at k&nbsp;=&nbsp;32 over k&nbsp;=&nbsp;1. The model, not refitted, predicts these curves with 4.2% mean error.</p>
+          <div class="img"><img src="figures/fig5-batching.png" width="2087" height="983" alt="Pi 4 at 0.6, 1.0 and 1.8 GHz: tokens per second against tokens per weight pass k from 1 to 32, 4-bit and 8-bit, model dashed. Throughput rises with k, most at 1.8 GHz; 8-bit moves ahead of 4-bit from about k = 6, 8 and 16."></div>
+          <figcaption>Fig. 5 of the paper. Pi 4, measured and modelled (dashed, not refitted): throughput against tokens per weight pass k at three clocks.</figcaption>
         </figure>
-        <article class="fig-card">
-          <h3 class="card-title">Speculative decoding: draft, then check <span class="tag">measured + modelled</span></h3>
-          <p>A draft model proposes tokens, and the target model checks them in one pass. With greedy sampling the output is the same as decoding with the target alone, and a rejected draft only wastes computation. 80 of 80 outputs were identical to plain greedy decoding.</p>
-          <p>The largest speed-up is 1.72× (8-bit target, 4-bit draft).</p>
-          <p>The model's break-even rule (speculation pays if the share of draft tokens accepted is above a predicted threshold) classified 38 of 40 configurations correctly.</p>
-          <p><span class="tag">pre-registered</span> For the 4-bit draft of the 8-bit target, predicted before it ran, the rule was right for 10 of 10 configurations, speculation won in 8 of 10, and the predicted throughput was within 4.9% on average.</p>
+        <article class="paper-fig">
+          <h3>Speculative decoding: draft, then check <span class="tag">measured + modelled</span></h3>
+          <p>A draft model proposes tokens and the target model checks them in one pass. With greedy sampling the output is
+            the same as the target alone: 80 of 80 outputs were identical.</p>
+          <p class="big-stat"><b>1.72×</b> <span>largest speed-up (8-bit target, 4-bit draft)</span></p>
+          <p>The model's break-even rule (speculation pays if the accepted share is above a predicted threshold) classified
+            38 of 40 configurations correctly.</p>
+          <p><span class="tag">pre-registered</span> For the 4-bit draft of the 8-bit target, predicted before it ran: rule right
+            for 10 of 10, speculation won in 8 of 10, throughput within 4.9% on average.</p>
         </article>
       </div>
-      <p class="fine chapter-note">On the Pi 5, the predictions written before the runs for batching and prefill, and for speculative decoding, were off by 33.1% and 20.5% on average (Table III of the paper).</p>
-    </section>
+      <p class="fine-note">On the Pi&nbsp;5, the predictions written before the runs for batching and prefill, and for speculative
+        decoding, were off by 33.1% and 20.5% on average (Table III of the paper).</p>
+    </div></div></section>
 
-    <section class="chapter" id="summary" aria-labelledby="summary-title">
+    <!-- Paper sections V-C, V-D4 to V-D6, VI, VII (summary). -->
+    <section class="slide" id="findings"><div class="slide-fit"><div class="slide-canvas screen">
       <p class="kicker">What the paper finds</p>
-      <h2 id="summary-title">Summary and limitations</h2>
-      <div class="summary-grid">
-        <article class="fig-card">
-          <h3 class="card-title">Four questions, four answers</h3>
-          <ol class="answers">
-            <li><strong>Compute or memory?</strong> On the Pi 4 it depends on the setting: 4-bit decoding is limited by the CPU below about 0.97 GHz and by the RAM above it, and 8-bit is limited by the RAM throughout.</li>
-            <li><strong>Do more threads help?</strong> On the Pi 4, only up to a point: one thread nearly saturates the RAM, and two or three threads beat four.</li>
-            <li><strong>Can idle compute be used?</strong> Yes: on the Pi 4, batching (up to 4.2×) and speculative decoding (up to 1.72×), with their outcomes predicted in advance.</li>
-            <li><strong>Does the model transfer?</strong> Not as registered. On the Pi 4 it predicts held-out settings within 8.3%; on the Pi 5, with its inputs measured the same way, all 32 clock, thread and baseline predictions were too low, by 39.4% on average. The cause was in the inputs, not the form: with tests that match decoding, chosen after the runs, it fits all 56 Pi 5 decoding cells within 2.6% on average (largest 10.3%).</li>
-          </ol>
-        </article>
-        <article class="fig-card">
-          <h3 class="card-title">Limitations</h3>
-          <ul class="limits">
-            <li>One board of each kind, one model family (Qwen3), one runtime (llama.cpp) and batch size one.</li>
-            <li>The Pi 5 fix was chosen after seeing the Pi 5 data, and no pre-registered test shows that it predicts unseen data better. Its test on Qwen3-4B, held out by model size, not by board, did not pass: 7 of its 16 cells had no valid run on the 8 GB board (3.5% mean error on the other 9).</li>
-            <li>Its test on the Pi 4 passed (2.9% mean error), but on speeds already known. There the two memory tests are close, so it separates them only weakly, and it puts the best thread count at 4 and 3 (4-bit, 8-bit) against 3 and 2 measured, which the STREAM rule gets right.</li>
-            <li>The Pi 4 ran without cooling near its throttle point; every run was checked, and rejected runs are kept in the log.</li>
-          </ul>
-        </article>
+      <h2 class="tight">Four questions, four answers</h2>
+      <ol class="answers">
+        <li><strong>Compute or memory?</strong> On the Pi&nbsp;4 it depends on the setting: 4-bit decoding is limited by the CPU
+          below about 0.97&nbsp;GHz and by the RAM above it; 8-bit is limited by the RAM throughout.</li>
+        <li><strong>Do more threads help?</strong> On the Pi&nbsp;4, only up to a point: one thread nearly saturates the RAM, and
+          two or three threads beat four.</li>
+        <li><strong>Can idle compute be used?</strong> Yes: on the Pi&nbsp;4, batching (up to 4.2×) and speculative
+          decoding (up to 1.72×), with their outcomes predicted in advance.</li>
+        <li><strong>Does the model transfer?</strong> Not as registered. On the Pi&nbsp;4 it predicts held-out settings within
+          8.3%; on the Pi&nbsp;5 all 32 clock, thread and baseline predictions were too low, by
+          39.4% on average. The cause was in the inputs, not the form: with tests that match decoding, chosen after
+          the runs, it fits all 56 Pi&nbsp;5 cells within 2.6% on average.</li>
+      </ol>
+    </div></div></section>
+
+    <section class="slide" id="limits"><div class="slide-fit"><div class="slide-canvas screen">
+      <p class="kicker">What the paper finds</p>
+      <h2 class="tight">Limitations, and the lesson</h2>
+      <div class="cols cols-main-side">
+        <ul class="limit-list">
+          <li>One board of each kind, one model family (Qwen3), one runtime (llama.cpp) and batch size one.</li>
+          <li>The Pi&nbsp;5 fix was chosen after seeing the Pi&nbsp;5 data, and no pre-registered test shows that it predicts unseen
+            data better. Its test on Qwen3-4B, held out by model size, did not pass: 7 of its 16 cells had no valid run on the
+            8&nbsp;GB board (3.5% mean error on the other 9).</li>
+          <li>Its test on the Pi&nbsp;4 passed (2.9% mean error), but on speeds already known; there the two memory tests
+            are close, so it separates them only weakly, and it puts the best thread count at 4 and
+            3 (4-bit, 8-bit) against 3 and 2 measured.</li>
+          <li>The Pi&nbsp;4 ran without cooling near its throttle point; every run was checked, and rejected runs are kept in the log.</li>
+        </ul>
+        <aside class="lesson">
+          <p class="part-no">The lesson</p>
+          <p>Measure each wall with a test that does what the workload does: the same memory access pattern, and the same kernels.</p>
+        </aside>
       </div>
-      <p class="lesson"><span>The lesson</span> Measure each wall with a test that does what the workload does: the same memory access pattern, and the same kernels.</p>
-      <p class="fine source-line">From the paper <cite>What Limits LLM Inference on a Raspberry Pi? Bottlenecks on the Pi 4 and a Pre-Registered Transfer Test on the Pi 5</cite>.</p>
-    </section>
+    </div></div></section>
+
+    <!-- ============================================================================================================
+         Part II · the two llama.cpp patches (demo)
+         ============================================================================================================ -->
+    <section class="slide" id="part2"><div class="slide-fit"><div class="slide-canvas screen divider-screen">
+      <p class="part-no">Part II</p>
+      <h1>Two edits to one library make a Raspberry&nbsp;Pi&nbsp;4 write faster</h1>
+      <p class="lede">Part I showed where decoding waits. llama.cpp's CPU code also assumes features the Pi&nbsp;4's processor
+        doesn't have. We rewrote two of its slow fallbacks, then pushed both further with a 4×N int16 GEMM and multi-query
+        KV-cache&nbsp;v2.</p>
+      <dl class="colophon">
+        <div><dt>Board</dt><dd>Raspberry Pi 4, Cortex-A72, 4&nbsp;cores at 1.8&nbsp;GHz</dd></div>
+        <div><dt>Model</dt><dd>Qwen3-1.7B, 4-bit and 8-bit</dd></div>
+        <div><dt>Library</dt><dd>llama.cpp <span class="mono">libggml-cpu</span>, commit <span class="mono">f74e2fa</span></dd></div>
+        <div><dt>Evidence</dt><dd>744 v1 runs + v2 prototypes, 0 discarded</dd></div>
+      </dl>
+    </div></div></section>
+
+    <!-- 2 ------------------------------------------------------------------------------------------------------------>
+    <section class="slide" id="problem"><div class="slide-fit"><div class="slide-canvas screen">
+      <h2>llama.cpp is tuned for newer processors</h2>
+      <button type="button" class="anim-replay" id="anim-replay" data-key="a">↻ Replay <span class="key">A</span></button>
+      <div class="cols cols-main-side">
+        <div>
+          <div class="feat">
+            <div class="feat-head"><b>SDOT instruction</b><span>multiplies four pairs of 8-bit integers and adds them up · example: 3×4 + −2×6 + 5×−1 + 1×2</span></div>
+            <div data-anim="sdot5" class="lane-row good"><span class="chip-tag">Pi 5<small>Cortex-A76</small></span>
+              <div class="flow"><i class="chip data">4 × int8 pairs</i><em>→</em><i class="chip op">SDOT</i><em>→</em><i class="chip data">int32 sum</i></div>
+              <div class="vals"></div><span class="verdict">1 step</span></div>
+            <div data-anim="sdot4" class="lane-row bad"><span class="chip-tag">Pi 4<small>Cortex-A72</small></span>
+              <div class="flow"><i class="chip data">4 × int8 pairs</i><em>→</em><i class="chip op">multiply</i><em>→</em><i class="chip op">widen</i><em>→</em><i class="chip op">add</i><em>→</em><i class="chip op">add</i><em>→</em><i class="chip data">int32 sum</i></div>
+              <div class="vals"></div><span class="verdict">several steps</span></div>
+          </div>
+          <div class="feat">
+            <div class="feat-head"><b>FP16 arithmetic</b><span>computes directly on 16-bit decimal numbers · example: 1.5 × 2.0</span></div>
+            <div data-anim="fp5" class="lane-row good"><span class="chip-tag">Pi 5<small>Cortex-A76</small></span>
+              <div class="flow"><i class="chip data">fp16</i><em>→</em><i class="chip op">compute in fp16</i><em>→</em><i class="chip data">fp16</i></div>
+              <div class="vals"></div><span class="verdict">direct</span></div>
+            <div data-anim="fp4" class="lane-row bad"><span class="chip-tag">Pi 4<small>Cortex-A72</small></span>
+              <div class="flow"><i class="chip data">fp16</i><em>→</em><i class="chip op">convert to 32-bit</i><em>→</em><i class="chip op">compute in fp32</i><em>→</em><i class="chip op">convert back</i><em>→</em><i class="chip data">fp16</i></div>
+              <div class="vals"></div><span class="verdict">round trip</span></div>
+          </div>
+          <p class="body">So on the Pi&nbsp;4, llama.cpp runs slow fallback code in its two busiest places. We replaced both:</p>
+          <ol class="fixes">
+            <li><b>Fix 1</b> the dot products that multiply the model's weights <span class="muted">(<span class="mono">nosdot_kernel/</span>)</span></li>
+            <li><b>Fix 2</b> attention, which rereads the conversation so far <span class="muted">(<span class="mono">kv_cache/</span>)</span></li>
+          </ol>
+        </div>
+        <aside class="glossary">
+          <h3>Words used here</h3>
+          <dl>
+            <dt>Token</dt><dd>a word or a piece of a word: the unit the model reads and writes.</dd>
+            <dt>Reading the prompt</dt><dd>the model takes in the whole question at once (prefill).</dd>
+            <dt>Writing</dt><dd>it then produces the answer one token at a time (decode). Its speed is tokens per second, tok/s.</dd>
+          </dl>
+        </aside>
+      </div>
+    </div></div></section>
+
+    <!-- 3 ------------------------------------------------------------------------------------------------------------>
+    <section class="slide" id="fix1"><div class="slide-fit"><div class="slide-canvas screen">
+      <h2>Fix 1 · Add in 16-bit, widen once</h2>
+      <p class="lede narrow">A 4-bit weight times an 8-bit input is at most 1,016, so four such products still fit in a
+        16-bit number. The original code widens every product to 32 bits before adding. Ours adds four first, then
+        widens once.</p>
+      <figure class="insn-figure" aria-label="Instructions per block of 32 weights">
+        <div class="insn-head">Instructions per block of 32 weights, 4-bit model, before the scale step</div>
+        <div class="insn-row">
+          <div class="insn-label">Original<span>emulated SDOT</span></div>
+          <div class="insn-cells">
+            <span class="insn">SMULL</span><span class="insn">SMULL2</span><span class="insn">SMULL</span><span class="insn">SMULL2</span>
+            <span class="insn">SADDLP</span><span class="insn">SADDLP</span><span class="insn">SADALP</span><span class="insn">SADALP</span>
+            <span class="insn">ADD</span>
+          </div>
+          <div class="insn-count">9</div>
+        </div>
+        <div class="insn-groups">
+          <span style="grid-column: span 4">multiply, one product per 16-bit lane</span>
+          <span style="grid-column: span 4">widen every product to 32-bit and add</span>
+          <span>add</span>
+        </div>
+        <div class="insn-row">
+          <div class="insn-label patched">Patched<span>int16 accumulation</span></div>
+          <div class="insn-cells">
+            <span class="insn new">SMULL</span><span class="insn new">SMLAL</span><span class="insn new">SMLAL</span><span class="insn new">SMLAL</span>
+            <span class="insn new">SADDLP</span>
+            <span class="insn gone"></span><span class="insn gone"></span><span class="insn gone"></span><span class="insn gone"></span>
+          </div>
+          <div class="insn-count">5</div>
+        </div>
+        <div class="insn-groups">
+          <span style="grid-column: span 4">multiply, then multiply-and-add three times in 16-bit</span>
+          <span>widen once</span>
+          <span style="grid-column: span 4" class="saved">4 instructions saved</span>
+        </div>
+      </figure>
+      <div class="ruled-row three">
+        <div><div class="k">Cycles per block</div><div class="v">19.3 → 14.8</div><div class="n">4-bit; 8-bit 17.7 → 14.2</div></div>
+        <div><div class="k">Kernel speed, one core</div><div class="v">1.30×</div><div class="n">4-bit; 8-bit 1.24×</div></div>
+        <div><div class="k">Exact</div><div class="v">bit-identical</div><div class="n">13,152 test dot products, including edge cases</div></div>
+      </div>
+    </div></div></section>
+
+    <!-- 4 ------------------------------------------------------------------------------------------------------------>
+    <section class="slide" id="fix1-clock"><div class="slide-fit"><div class="slide-canvas screen">
+      <h2>Faster math only helps when the Pi is waiting on math</h2>
+      <div class="cols cols-text-fig">
+        <div class="text">
+          <div data-show="decode.quant=Q4_0">
+            <p class="body">At 600&nbsp;MHz the processor is the bottleneck, and writing gets <b>21% faster</b>:
+              1.99 → 2.41&nbsp;tok/s.</p>
+            <p class="body">From about 1&nbsp;GHz up, the Pi is waiting on memory instead. The weights can't arrive any
+              faster, so faster math gains almost nothing.</p>
+          </div>
+          <div data-show="decode.quant=Q8_0" hidden>
+            <p class="body">The 8-bit model is twice as large, so the Pi waits on memory at every clock speed.</p>
+            <p class="body">Faster math gains only 1–2% here.</p>
+          </div>
+          <p class="aside">This is the project's main finding at work: at full speed, LLM writing on the Pi&nbsp;4 is limited
+            by memory, not by computation.</p>
+        </div>
+        <figure class="fig" data-fig="decode">
+          <div class="controls" role="group" aria-label="Model">
+            <button type="button" data-param="quant" data-value="Q4_0" data-key="4">4-bit model</button>
+            <button type="button" data-param="quant" data-value="Q8_0" data-key="8">8-bit model</button>
+          </div>
+          <div class="plot"></div>
+          <figcaption><b>Figure 1.</b> Writing speed against CPU clock, Qwen3-1.7B, 4 threads, median of 4 runs per point.
+            Source: <span class="mono">nosdot_kernel/data/processed/decode_ab.csv</span> (80 runs).</figcaption>
+        </figure>
+      </div>
+    </div></div></section>
+
+    <!-- 5 ------------------------------------------------------------------------------------------------------------>
+    <section class="slide" id="fix1-prompt"><div class="slide-fit"><div class="slide-canvas screen">
+      <h2>Reading a prompt is all math, so it gets the whole gain</h2>
+      <div class="cols cols-text-fig">
+        <div class="text">
+          <p class="body">When one pass handles many tokens, every weight fetched from memory is used many times. The work
+            becomes math, and the faster kernel shows.</p>
+          <p class="body">Reading a 512-token prompt:</p>
+          <table class="booktabs compact">
+            <tbody>
+              <tr><th scope="row">4-bit</th><td>7.89 → <b>10.00</b> tok/s</td><td>1.27×</td></tr>
+              <tr><th scope="row">8-bit</th><td>8.18 → <b>9.80</b> tok/s</td><td>1.20×</td></tr>
+            </tbody>
+          </table>
+          <p class="aside">Close to the kernel's own gain: almost all of it reaches the end result.</p>
+        </div>
+        <figure class="fig" data-fig="batch">
+          <div class="controls" role="group" aria-label="Model">
+            <button type="button" data-param="quant" data-value="Q4_0" data-key="4">4-bit model</button>
+            <button type="button" data-param="quant" data-value="Q8_0" data-key="8">8-bit model</button>
+          </div>
+          <div class="plot"></div>
+          <figcaption><b>Figure 2.</b> Speed-up of the patched library over the original at 1.8&nbsp;GHz, by tokens per
+            pass, and for reading a 512-token prompt. Sources: <span class="mono">batch_ab.csv</span>
+            (72 runs), <span class="mono">pp512_ab.csv</span> (12 runs).</figcaption>
+        </figure>
+      </div>
+    </div></div></section>
+
+    <!-- 6 ------------------------------------------------------------------------------------------------------------>
+    <section class="slide" id="fix1-spec"><div class="slide-fit"><div class="slide-canvas screen">
+      <h2>Guess-and-check now pays off for the 4-bit model</h2>
+      <div class="cols cols-text-fig">
+        <div class="text">
+          <p class="body">Speculative decoding: a small model guesses the next tokens, the big model checks the guesses in
+            one pass. Checking several tokens is math, so it gets faster.</p>
+          <p class="body">With the original library it never paid for the 4-bit model (best 0.97×). Now
+            writing code gains <b>1.07×</b> with one guess, 1.05× with two.</p>
+          <p class="aside">Best setup measured: the 8-bit model checking 4-bit guesses, 1.86× on code.</p>
+        </div>
+        <figure class="fig" data-fig="spec">
+          <div class="controls" role="group" aria-label="Guesses per step">
+            <button type="button" data-param="method" data-value="spec1" data-key="1">1 guess per step</button>
+            <button type="button" data-param="method" data-value="spec2" data-key="2">2 guesses per step</button>
+          </div>
+          <div class="plot"></div>
+          <figcaption><b>Figure 3.</b> Speed-up over plain writing with the same library: Qwen3-1.7B 4-bit checking
+            Qwen3-0.6B 4-bit guesses, 96 tokens per prompt, 1.8&nbsp;GHz. Right of 1.0, guessing pays. Source:
+            <span class="mono">nosdot_kernel/data/processed/spec_runs.csv</span> (60 runs).</figcaption>
+        </figure>
+      </div>
+    </div></div></section>
+
+    <!-- 7 ------------------------------------------------------------------------------------------------------------>
+    <section class="slide" id="fix2"><div class="slide-fit"><div class="slide-canvas screen">
+      <h2>Fix 2 · Reread the notes once, in order</h2>
+      <div class="cols cols-text-fig">
+        <div class="text">
+          <p class="body">To write each new token, the model rereads its notes on everything said so far: the
+            <b>KV cache</b>. After 4,096 tokens that is 470&nbsp;MB per token with the default 16-bit cache.</p>
+          <p class="body">The original code on the Pi&nbsp;4:</p>
+          <ol class="numbered">
+            <li>converts every 16-bit number to 32-bit and back, because the A72 has no FP16 math;</li>
+            <li>reads each part of the notes twice: 16 query heads share 8 sets of notes, and it walks them per query head;</li>
+            <li>hops through memory in small strided pieces that the hardware prefetcher doesn't follow.</li>
+          </ol>
+          <p class="body">Ours computes in 32-bit, walks the notes once for both heads, and fetches the next piece ahead.</p>
+        </div>
+        <figure class="fig" data-fig="bandwidth">
+          <div class="plot"></div>
+          <figcaption><b>Figure 4.</b> How fast 16-bit-cache attention reads its notes (from the time per cached token,
+            28 layers, 1.8&nbsp;GHz), against the most the board can deliver (STREAM triad, 4 threads). Sources:
+            <span class="mono">kv_cache/data/processed/attention_per_cell.csv</span>,
+            <span class="mono">data/processed/stream_summary.csv</span>.</figcaption>
+        </figure>
+      </div>
+    </div></div></section>
+
+    <!-- 8 ------------------------------------------------------------------------------------------------------------>
+    <section class="slide" id="fix2-result"><div class="slide-fit"><div class="slide-canvas screen">
+      <h2>Attention now grows much more slowly with the conversation</h2>
+      <div class="cols cols-text-fig">
+        <div class="text">
+          <p class="body">After 4,096 tokens, attention for one new token took 468.5&nbsp;ms. It now takes
+            <b>189.0&nbsp;ms</b>, 2.48× faster.</p>
+          <table class="booktabs compact">
+            <thead><tr><th>Cache</th><th>Speed-up, 512–8,192 tokens</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">16-bit</th><td>1.7–2.6×</td></tr>
+              <tr><th scope="row">8-bit</th><td>1.6–1.9×</td></tr>
+              <tr><th scope="row">4-bit</th><td>1.4–1.5×</td></tr>
+            </tbody>
+          </table>
+          <p class="aside">The 4-bit cache gains least: unpacking 4-bit numbers is itself the slow part on this core.</p>
+        </div>
+        <figure class="fig" data-fig="attention">
+          <div class="controls" role="group" aria-label="Cache">
+            <button type="button" data-param="type" data-value="f16" data-key="6">16-bit cache</button>
+            <button type="button" data-param="type" data-value="q8_0" data-key="8">8-bit cache</button>
+            <button type="button" data-param="type" data-value="q4_0" data-key="4">4-bit cache</button>
+          </div>
+          <div class="plot"></div>
+          <figcaption><b>Figure 5.</b> Attention time for one new token, all 28 layers, by tokens already in the cache,
+            1.8&nbsp;GHz, median of 3 runs. Source: <span class="mono">kv_cache/data/processed/attention_speedup.csv</span>
+            (x_kv_fa, 270 runs at two clocks).</figcaption>
+        </figure>
+      </div>
+    </div></div></section>
+
+    <!-- 9 ------------------------------------------------------------------------------------------------------------>
+    <section class="slide" id="v2-gemm"><div class="slide-fit"><div class="slide-canvas screen">
+      <h2>v2 · 4×N int16 GEMM &amp; phase-aware threads</h2>
+      <div class="cols cols-text-fig">
+        <div class="text">
+          <p class="body">v1 sped up one-row dot products, so multi-token passes still re-read weights and converted scales
+            per token. <b>v2</b> adds an Armv8.0 <span class="mono">4×N</span> microkernel (<span class="v2-note">8.95&nbsp;cyc/blk</span>,
+            51.5&nbsp;GFLOP/s on 4-bit) that reuses 4 weight rows across <i>N</i> tokens and precomputes
+            <span class="mono">8·ΣB</span> to drop <span class="mono">SUB&nbsp;#8</span>.</p>
+          <table class="booktabs sub-table">
+            <thead><tr><th>512-token prompt</th><th class="num">Orig</th><th class="num">v1</th><th class="num">v2</th><th class="num">Gain</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">4-bit</th><td class="num">7.89</td><td class="num">10.00</td><td class="num v2-note">15.40</td><td class="num"><b>1.95×</b></td></tr>
+              <tr><th scope="row">8-bit</th><td class="num">8.18</td><td class="num">9.80</td><td class="num v2-note">13.41</td><td class="num"><b>1.64×</b></td></tr>
+            </tbody>
+          </table>
+          <p class="aside"><b>Roofline dispatch + phase-aware threads:</b> DRAM-bound tiny batches (<span class="mono">k&lt;3</span>
+            4-bit, <span class="mono">k&lt;5</span> 8-bit) keep v1's 1-row streaming, while 2-thread single-token decode
+            (<span class="mono">-t 2 -tb 4</span>) avoids 4-core LPDDR4 contention (+10–15%: 1.7B&nbsp;4-bit → <b>3.69</b>,
+            8-bit → <b>2.07</b>, draft → <b>9.64</b>&nbsp;tok/s).</p>
+        </div>
+        <figure class="fig" data-fig="v2_batch">
+          <div class="controls" role="group" aria-label="Model">
+            <button type="button" data-param="quant" data-value="Q4_0" data-key="4">4-bit model</button>
+            <button type="button" data-param="quant" data-value="Q8_0" data-key="8">8-bit model</button>
+          </div>
+          <div class="plot"></div>
+          <figcaption><b>Figure 6.</b> Throughput (<span class="mono">tok/s</span>) across batch sizes <span class="mono">k = 1–32</span>
+            and a 512-token prompt, Qwen3-1.7B, 4 threads, 1.8&nbsp;GHz (<span class="mono">llama-bench</span>). 4-bit reaches
+            16.02&nbsp;tok/s (1.99×) and overtakes 8-bit (13.52&nbsp;tok/s) at every compute-bound <i>k</i>.</figcaption>
+        </figure>
+      </div>
+    </div></div></section>
+
+    <!-- 10 ----------------------------------------------------------------------------------------------------------->
+    <section class="slide" id="v2-kv"><div class="slide-fit"><div class="slide-canvas screen">
+      <h2>v2 · KV-cache v2: int16 V-acc &amp; multi-query GQA</h2>
+      <div class="cols cols-text-fig">
+        <div class="text">
+          <p class="body">v1 left quantized caches compute-bound and fell back to stock attention whenever a pass verified
+            multiple tokens (<span class="mono">n_q &gt; 1</span>). <b>v2</b> adds row-order split-KV for 8/4-bit caches,
+            15-bit <span class="mono">SMLAL.4S</span> V-accumulation with NEON <span class="mono">expf</span>, and
+            <b>multi-query GQA</b> so all queries share one KV-cache sweep.</p>
+          <table class="booktabs sub-table">
+            <thead><tr><th>4,096 cells</th><th class="num">n_q=1 (decode)</th><th class="num">n_q=5 (spec4)</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">16-bit</th><td class="num"><span class="v2-note">177.8&nbsp;ms</span> (2.77×)</td><td class="num"><span class="v2-note">473.1&nbsp;ms</span> (<b>3.89×</b>)</td></tr>
+              <tr><th scope="row">8-bit</th><td class="num"><span class="v2-note">103.4&nbsp;ms</span> (2.64×)</td><td class="num"><span class="v2-note">314.2&nbsp;ms</span> (<b>4.41×</b>)</td></tr>
+              <tr><th scope="row">4-bit</th><td class="num"><span class="v2-note">66.5&nbsp;ms</span> (2.24×)</td><td class="num"><span class="v2-note">236.8&nbsp;ms</span> (<b>3.25×</b>)</td></tr>
+            </tbody>
+          </table>
+          <p class="aside">Even at <span class="mono">n_q = 1</span>, v2 speeds up 8-bit by <b>1.51×</b> and
+            4-bit by <b>1.53×</b> over v1. At <span class="mono">n_q = 5</span>, v1 took up to 1.79&nbsp;s; v2 cuts
+            attention <b>3.2–4.4×</b>.</p>
+        </div>
+        <figure class="fig" data-fig="v2_attn">
+          <div class="controls" role="group" aria-label="Queries per pass">
+            <button type="button" data-param="nq" data-value="1" data-key="1">1 query (decode)</button>
+            <button type="button" data-param="nq" data-value="3" data-key="3">3 queries (spec2)</button>
+            <button type="button" data-param="nq" data-value="5" data-key="5">5 queries (spec4)</button>
+          </div>
+          <div class="plot"></div>
+          <figcaption><b>Figure 7.</b> Attention latency (ms, lower is better) at 4,096 cached tokens, all 28 layers,
+            llama.cpp strided layout, 4 threads, 1.8&nbsp;GHz (<span class="mono">fa_bench</span> / <span class="mono">fa_v2_check</span>).
+            Press 1, 3 or 5 to switch query batch size.</figcaption>
+        </figure>
+      </div>
+    </div></div></section>
+
+    <!-- 11 ----------------------------------------------------------------------------------------------------------->
+    <section class="slide" id="v2-spec"><div class="slide-fit"><div class="slide-canvas screen">
+      <h2>v2 · Speculative decoding, empty and at 2k depth</h2>
+      <div class="cols cols-text-fig">
+        <div class="text">
+          <div data-show="v2_spec.view=short">
+            <p class="body">Pairing the <span class="mono">4×N</span> GEMM (<span class="mono">-tb 4</span>) with 2-thread
+              drafting (<span class="mono">-td 2</span>) shifts the verification ridge across both formats:</p>
+            <p class="body">On <span class="mono">code</span>, 4-bit reaches <b class="v2-note">3.96&nbsp;tok/s</b>
+              (<b>1.22×</b> vs original plain), and 8-bit with a 4-bit draft reaches
+              <b class="v2-note">3.87&nbsp;tok/s</b> (<b>2.06×</b> vs original plain — faster
+              than plain 4-bit decode).</p>
+            <p class="aside">Even at <span class="mono">n = 4</span> on 4-bit <span class="mono">code</span>, v2 gains +16% over
+              v1 (3.35 → 3.89&nbsp;tok/s), while running 2–4&nbsp;°C cooler under <span class="mono">-t 2 -td 2</span>.</p>
+          </div>
+          <div data-show="v2_spec.view=depth2k" hidden>
+            <p class="body">At ~2,055 tokens (<span class="mono">-fa on</span>, 4-bit, <span class="mono">n = 4</span>),
+              v1's speculative decode slowed to 1.78–2.03&nbsp;tok/s because multi-query attention fell back to stock code.</p>
+            <p class="body"><b>v2</b> lifts speculative decode <b>1.40×</b> on 16-bit (<span class="v2-note">2.50</span>&nbsp;tok/s)
+              and <b>1.34×</b> on 8-bit (<span class="v2-note">2.73</span>&nbsp;tok/s) at identical 83.3% acceptance.</p>
+            <p class="aside"><b>Bonus prefill win:</b> multi-query KV-v2 + 4×N GEMM more than doubles 2k-context quantized
+              prefill: 8-bit 4.56 → <b>9.41&nbsp;tok/s</b> (<b>2.06×</b>) and 4-bit →
+              <b>9.82&nbsp;tok/s</b> (<b>1.87×</b>), faster than 16-bit prefill.</p>
+          </div>
+        </div>
+        <figure class="fig" data-fig="v2_spec">
+          <div class="controls" role="group" aria-label="Context depth">
+            <button type="button" data-param="view" data-value="short" data-key="0">Empty context (n=96)</button>
+            <button type="button" data-param="view" data-value="depth2k" data-key="2">2k depth (prefill + spec)</button>
+          </div>
+          <div class="plot"></div>
+          <figcaption><b>Figure 8.</b> End-to-end <span class="mono">llama-speculative</span> throughput (tok/s, Qwen3-1.7B /
+            0.6B-Q4_0, greedy, 1.8&nbsp;GHz, <span class="mono">thr=0x0</span>). Toggle 0 / 2 to compare empty context with
+            ~2,055-token context depth.</figcaption>
+        </figure>
+      </div>
+    </div></div></section>
+
+    <!-- 12 ----------------------------------------------------------------------------------------------------------->
+    <section class="slide" id="race"><div class="slide-fit"><div class="slide-canvas screen race-screen">
+      <h2>The race: plain at depth &amp; speculative bursts</h2>
+      <figure class="fig race" data-fig="race">
+        <div class="controls-row">
+          <div class="controls" role="group" aria-label="Race mode">
+            <span class="controls-label">Mode</span>
+            <button type="button" data-param="mode" data-value="kv" data-key="p">Plain (KV)</button>
+            <button type="button" data-param="mode" data-value="spec" data-key="g">Speculative</button>
+          </div>
+          <span class="controls-sep" aria-hidden="true"></span>
+          <div class="controls-group" data-show="race.mode=kv">
+            <div class="controls" role="group" aria-label="Cache">
+              <span class="controls-label">Cache</span>
+              <button type="button" data-param="type" data-value="f16" data-key="6">16-bit</button>
+              <button type="button" data-param="type" data-value="q8_0" data-key="8">8-bit</button>
+              <button type="button" data-param="type" data-value="q4_0" data-key="4">4-bit</button>
+            </div>
+            <div class="controls" role="group" aria-label="Conversation so far">
+              <span class="controls-label">Depth</span>
+              <button type="button" data-param="depth" data-value="0" data-key="0">none</button>
+              <button type="button" data-param="depth" data-value="1024" data-key="1">1k</button>
+              <button type="button" data-param="depth" data-value="2048" data-key="2">2k</button>
+              <button type="button" data-param="depth" data-value="4096" data-key="3">4k</button>
+            </div>
+          </div>
+          <div class="controls-group" data-show="race.mode=spec" hidden>
+            <div class="controls" role="group" aria-label="Speculative scenario">
+              <span class="controls-label">Scenario</span>
+              <button type="button" data-param="scen" data-value="q8_code" data-key="1">8-bit · n=4 (code)</button>
+              <button type="button" data-param="scen" data-value="q4_code" data-key="2">4-bit · n=2 (code)</button>
+              <button type="button" data-param="scen" data-value="depth2k_q8" data-key="3">2k depth · Q8 KV (n=4)</button>
+            </div>
+          </div>
+          <div class="controls race-actions">
+            <button type="button" class="action" id="race-go">Start <span class="key">S</span></button>
+            <button type="button" class="action" id="race-reset">Restart <span class="key">R</span></button>
+          </div>
+        </div>
+        <div class="lanes">
+          <div class="lane" data-lib="ref">
+            <div class="lane-head"><span class="lane-key"></span><span class="lane-name">Original llama.cpp (4 threads)</span><span class="lane-stats"></span></div>
+            <div class="lane-track"><div class="lane-fill"></div></div>
+            <p class="lane-text"></p>
+          </div>
+          <div class="lane" data-lib="kvfa">
+            <div class="lane-head"><span class="lane-key"></span><span class="lane-name">v1 Patched (both fixes, 4 threads)</span><span class="lane-stats"></span></div>
+            <div class="lane-track"><div class="lane-fill"></div></div>
+            <p class="lane-text"></p>
+          </div>
+          <div class="lane" data-lib="v2">
+            <div class="lane-head"><span class="lane-key"></span><span class="lane-name">v2 Prototypes (KV-v2, 3 threads)</span><span class="lane-stats"></span></div>
+            <div class="lane-track"><div class="lane-fill"></div></div>
+            <p class="lane-text"></p>
+          </div>
+        </div>
+        <p class="race-result" id="race-result" aria-live="polite"></p>
+        <figcaption>
+          <span data-show="race.mode=kv"><b>Figure 9.</b> Replay of real measured per-token gaps (48 gaps = 3×16 tokens per library on the same
+            saved 4k caches, Qwen3-1.7B 4-bit, 1.8&nbsp;GHz). Sources: <span class="mono">x_kv_decode</span> (orig/v1, 4t) and
+            <span class="mono">course presentation/data/v2_race_gaps.json</span> (v2, 3t; at 4k with 4t, v2 runs 2.20 / 2.50 / 2.79&nbsp;tok/s). Press P / G to switch mode.</span>
+          <span data-show="race.mode=spec" hidden><b>Figure 9.</b> Replay of real per-token and per-burst timestamps recorded from
+            <span class="mono">llama-completion</span> and <span class="mono">llama-speculative</span> (Qwen3-1.7B / 0.6B-Q4_0, greedy, 1.8&nbsp;GHz, <span class="mono">thr=0x0</span>).
+            Flashing spans mark multi-token verify bursts (2–5 accepted tokens emitted together). Source: <span class="mono">course presentation/data/v2_spec_race.json</span>. Press P / G to switch mode.</span>
+        </figcaption>
+      </figure>
+    </div></div></section>
+
+    <!-- 13 ----------------------------------------------------------------------------------------------------------->
+    <section class="slide" id="ceiling"><div class="slide-fit"><div class="slide-canvas screen">
+      <h2>Plain decode is at the wall. The rest is headroom we can see.</h2>
+      <figure class="fig" data-fig="ceiling" style="flex:1">
+        <div class="plot"></div>
+        <figcaption><b>Figure C1.</b> Qwen3-1.7B on a Raspberry Pi&nbsp;4 at 1.8&nbsp;GHz: v2 measurements as a share of each hardware ceiling
+          (LPDDR4 at 3.85&nbsp;GB/s, F0-pipe cycle floors, DRAM floors). Hover a row for the numbers; <span class="mono">T</span> shows the table.
+          The speculative share is approximate (3.9 tok/s against a ~6–8 tok/s target).</figcaption>
+      </figure>
+    </div></div></section>
+
+    <section class="slide" id="ceiling-gains"><div class="slide-fit"><div class="slide-canvas screen">
+      <h2>Where the next gains are, and where they are not</h2>
+      <div class="cols" style="grid-template-columns:1fr 360px;gap:48px">
+        <figure class="fig" data-fig="gains">
+          <div class="plot"></div>
+          <figcaption><b>Figure C2.</b> Realistic further gain per workload. The thin bar under the 1-query attention row is the end-to-end gain
+            (+4–10%) of the same kernel work. Dashed line: the 1.3× jump.</figcaption>
+        </figure>
+        <aside class="limits">
+          <h3>Two kinds of work</h3>
+          <ul>
+            <li><b style="color:var(--red)">Kernel work, +15–35%.</b> Q4_0_4_4 repacking interleaves four weight rows: one aligned load instead of four strided streams, no FP16 scale packing, no 16-stream DRAM penalty. Register-tiled multi-query KV-v2 replaces the generic loop for n_q&nbsp;&gt;&nbsp;1.</li>
+            <li><b style="color:var(--v2)">Algorithmic work, up to +80%.</b> No kernel heroics: make drafting cheaper.</li>
+            <li><b>Plain decode is done.</b> The only way faster is reading fewer bytes (IQ3_M, Q3_K_S).</li>
+          </ul>
+        </aside>
+      </div>
+    </div></div></section>
+
+    <section class="slide" id="ceiling-draft"><div class="slide-fit"><div class="slide-canvas screen">
+      <h2>The biggest lever: stop paying 45% of every step for drafting</h2>
+      <div class="cols cols-text-fig" style="grid-template-columns:560px 1fr">
+        <div class="text">
+          <div class="insn-head">One speculative step (Q8_0 / Q4_0, n=4, 3.87 tok/s)</div>
+          <div style="display:flex;height:62px;border-radius:10px;overflow:hidden;border:1px solid var(--hair);font-size:19px;margin-bottom:8px">
+            <div style="width:45%;background:var(--hatch-strong);display:flex;align-items:center;padding-left:16px;color:var(--ink);font-weight:600">Draft ~520 ms · 45%</div>
+            <div style="width:55%;background:var(--verify-bg);display:flex;align-items:center;padding-left:16px;color:var(--ink)">Verify with the big model · 55%</div>
+          </div>
+          <p class="aside" style="border-top:0;padding-top:0;margin:0 0 18px">Five tokens from the 0.6B-Q4_0 draft model, almost half the step.</p>
+          <ol class="numbered" style="font-size:21px">
+            <li><b>Dynamic draft stopping</b><br><span class="mono">--spec-draft-p-min 0.5–0.75</span>. Zero code changes; stops drafting uncertain tokens.</li>
+            <li><b>Smaller draft quantization</b><br>Q2_K / IQ3_XXS, ~200 MB vs 335 MB. Drafts at ~15–17 tok/s instead of 9.6.</li>
+            <li><b>Prompt-lookup / n-gram drafting</b><br>~0 ms draft cost on code editing, RAG and repetition. With v2 GEMM and KV-v2, break-even acceptance falls under ~10%.</li>
+          </ol>
+        </div>
+        <figure class="fig" data-fig="ladder">
+          <div class="plot"></div>
+          <figcaption><b>Figure C3.</b> Code workload, Q8_0 target. Solid: measured. Hatched with a dashed outline: projected, not measured, once the draft cost shrinks.</figcaption>
+        </figure>
+      </div>
+    </div></div></section>
+
+    <section class="slide" id="ceiling-bottom"><div class="slide-fit"><div class="slide-canvas screen">
+      <h2>Bottom line</h2>
+      <div class="ruled-row three" style="margin:16px 0 56px">
+        <div><div class="k">Plain single-token decode</div><div class="v" style="font-size:78px;color:var(--ink)">95–98%</div><div class="n" style="font-size:21px">of LPDDR4 bandwidth. Maxed out; only fewer bytes help.</div></div>
+        <div><div class="k">GEMM and quantized attention</div><div class="v" style="font-size:78px;color:var(--red)">~70%</div><div class="n" style="font-size:21px">of the realistic ceiling. +15–40% left in kernel work.</div></div>
+        <div><div class="k">Speculative drafting</div><div class="v" style="font-size:78px;color:var(--v2)">+25–80%</div><div class="n" style="font-size:21px">algorithmic headroom. 5–8 tok/s if drafting becomes free.</div></div>
+      </div>
+      <div class="insn-head">Physically achievable gains for single-model Armv8.0 kernels</div>
+      <div style="position:relative;height:96px;border-radius:14px;overflow:hidden;border:1px solid var(--hair);background:var(--track-bg)">
+        <div style="position:absolute;left:0;top:0;bottom:0;width:80%;background:var(--captured-bg);display:flex;align-items:center;padding-left:22px;color:var(--on-ink);font-weight:700;font-size:32px">Captured · 75–85%</div>
+        <div style="position:absolute;left:80%;right:0;top:0;bottom:0;background:var(--hatch-soft);display:flex;align-items:center;padding-left:18px;color:var(--ink);font-size:20px">Left: 15–25%</div>
+      </div>
+      <p class="lede" style="margin-top:56px;font-size:31px">The next jump above <b>1.3×</b> comes from <b style="color:var(--red)">Q4_0_4_4 repacking</b> (prefill and batching) or
+        <b style="color:var(--v2)">cheaper drafting</b> (smaller draft quant, dynamic p-min, prompt lookup), not from more micro-tuning of the dot-product loops.</p>
+    </div></div></section>
+
+    <section class="slide" id="checks"><div class="slide-fit"><div class="slide-canvas screen">
+      <h2>Same answers, checked</h2>
+      <div class="cols cols-main-side">
+        <table class="booktabs checks">
+          <tbody>
+            <tr><th scope="row">Fix 1 (v1)</th><td><b>Bit-identical.</b> 13,152 test dot products match exactly. Whole
+              model: guess acceptance equal in 40/40 cases, outputs equal in 20/20.</td></tr>
+            <tr><th scope="row">Fix 2 (v1)</th><td><b>Byte-identical</b> for 8- and 4-bit caches across all 28 layers; 16-bit
+              is <b>9–24× more accurate</b> vs float64 because it adds in 32-bit.</td></tr>
+            <tr><th scope="row">v2 · 4×N GEMM</th><td><b>244 / 244 shapes</b> (<span class="mono">M=1..65, N=1..128, K=32..9216</span>)
+              match within <span class="mono">max_rel &lt; 10⁻⁶</span>.</td></tr>
+            <tr><th scope="row">v2 · KV-cache v2</th><td><b>66 / 66 float64 checks</b> (multi-query
+              <span class="mono">n_q=1..10</span>, causal masks, short tails): F16 <span class="mono">rms ≤ 1.8×10⁻⁶</span>, Q8/Q4 within <span class="mono">10⁻⁷</span> RMS of stock.
+              F16 <span class="mono">kv_decode</span> matches original 4/4 depths.</td></tr>
+            <tr><th scope="row">Measurements</th><td>744 v1 harness runs (0 discarded) plus cooled v2 runs
+              checked at 1.8&nbsp;GHz with zero active throttling (<span class="mono">thr=0x0</span>).</td></tr>
+          </tbody>
+        </table>
+        <aside class="limits">
+          <h3>What it does not do</h3>
+          <ul>
+            <li>At full clock with 4 threads and an empty context, writing still hits the LPDDR4 wall; dropping to 2–3 threads
+              reclaims +10% by cutting bus contention.</li>
+            <li>Like upstream <span class="mono">llamafile</span> (AVX2/SDOT), v2's single-accumulator GEMM vs 2-accumulator GEMV can
+              flip occasional near-tie greedy tokens on <span class="mono">planets</span>/<span class="mono">cache</span> (<span class="mono">code</span> is verbatim).</li>
+            <li>v2 numbers are prototype measurements; full shuffled multi-rep harness sweeps are the next promotion step.</li>
+          </ul>
+        </aside>
+      </div>
+    </div></div></section>
+
+    <!-- 14 ----------------------------------------------------------------------------------------------------------->
+    <section class="slide" id="summary"><div class="slide-fit"><div class="slide-canvas screen">
+      <h2>Summary</h2>
+      <table class="booktabs summary">
+        <thead><tr><th>Measured on Pi 4, Qwen3-1.7B, 1.8&nbsp;GHz</th><th class="num">Original</th><th class="num">v1</th><th class="num">v2</th><th class="num">v2 / Orig</th></tr></thead>
+        <tbody>
+          <tr class="group"><th colspan="5">Fix 1 → v2 · int16 dot products &amp; 4×N GEMM</th></tr>
+          <tr><td>Kernel cost, 4-bit, cycles per block (L1/L2)</td><td class="num">19.3</td><td class="num">14.8</td><td class="num v2col">8.95</td><td class="num">2.16×</td></tr>
+          <tr><td>Reading a 512-token prompt, 4-bit, tok/s</td><td class="num">7.89</td><td class="num">10.00</td><td class="num v2col">15.40</td><td class="num">1.95×</td></tr>
+          <tr><td>Reading a 512-token prompt, 8-bit, tok/s</td><td class="num">8.18</td><td class="num">9.80</td><td class="num v2col">13.41</td><td class="num">1.64×</td></tr>
+          <tr><td>Speculative decode on <span class="mono">code</span>, 4-bit (<span class="mono">n=2</span>), tok/s</td><td class="num">3.25 <span class="muted">(plain)</span></td><td class="num">3.72</td><td class="num v2col">3.96</td><td class="num">1.22×</td></tr>
+          <tr><td>Speculative decode on <span class="mono">code</span>, 8/4-bit (<span class="mono">n=4</span>), tok/s</td><td class="num">1.88 <span class="muted">(plain)</span></td><td class="num">3.60</td><td class="num v2col">3.87</td><td class="num">2.06×</td></tr>
+          <tr class="group"><th colspan="5">Fix 2 → v2 · FP16-free &amp; multi-query KV-cache v2</th></tr>
+          <tr><td>Attention at 4k (<span class="mono">n_q=1</span>), 16- / 8- / 4-bit, ms</td><td class="num">493 / 273 / 149</td><td class="num">193 / 156 / 102</td><td class="num v2col">178 / 103 / 67</td><td class="num">2.8 / 2.6 / 2.2×</td></tr>
+          <tr><td>Attention at 4k (<span class="mono">n_q=5</span>, spec4), 16- / 8-bit, ms</td><td class="num">1839 / 1386</td><td class="num">1790 / 1219</td><td class="num v2col">473 / 314</td><td class="num">3.89 / 4.41×</td></tr>
+          <tr><td>Writing after 4,096 tokens, 16-bit cache, tok/s</td><td class="num">1.33</td><td class="num">2.18</td><td class="num v2col">2.33 <span class="muted">(3t)</span></td><td class="num">1.75×</td></tr>
+          <tr><td>Writing after 4,096 tokens, 8-bit cache, tok/s</td><td class="num">1.83</td><td class="num">2.28</td><td class="num v2col">2.52 <span class="muted">(3t)</span></td><td class="num">1.38×</td></tr>
+          <tr><td>Writing after 4,096 tokens, 4-bit cache, tok/s</td><td class="num">2.30</td><td class="num">2.60</td><td class="num v2col">2.86 <span class="muted">(3t)</span></td><td class="num">1.24×</td></tr>
+          <tr><td>2k-depth Q8_0 prefill / spec4 decode, tok/s</td><td class="num">—</td><td class="num">4.56 / 2.03</td><td class="num v2col">9.41 / 2.73</td><td class="num">2.06 / 1.34× <span class="muted">(vs v1)</span></td></tr>
+        </tbody>
+      </table>
+      <p class="aside">v1: <span class="mono">nosdot_kernel/</span> + <span class="mono">kv_cache/</span>. v2 drop-in library:
+        <span class="mono">third_party/v2/lib/libggml-cpu.so.0</span> (built from <span class="mono">third_party/llama.cpp-v2</span>).</p>
+    </div></div></section>
+
+    <!-- ============================================================================================================
+         Closing
+         ============================================================================================================ -->
+    <!-- Potential contribution: the two fixes and v2 as pull requests to llama.cpp (ggml-org/llama.cpp, MIT). Every
+         number below is a build-checked fact; the repository figures are read off the screenshot of 9 Dec 2026. -->
+    <section class="slide" id="upstream"><div class="slide-fit"><div class="slide-canvas screen">
+      <p class="kicker">Potential contribution · github.com/ggml-org/llama.cpp</p>
+      <h2 class="tight">Sending the fixes upstream to llama.cpp</h2>
+      <div class="up-grid">
+        <div class="up-left">
+          <figure class="up-shot">
+            <img src="figures/llama-cpp-github.png" width="1358" height="525" alt="The llama.cpp repository on GitHub: 26.9k forks, 138k stars, 13,137 commits, MIT license, described as LLM inference in C/C++.">
+          </figure>
+          <div class="up-stats">
+            <div><b>138k</b><span>stars</span></div>
+            <div><b>26.9k</b><span>forks</span></div>
+            <div><b>13,137</b><span>commits</span></div>
+            <div><b>MIT</b><span>license</span></div>
+          </div>
+          <p class="up-why">The <b>second most-starred C++ project on GitHub</b>, and the engine under many local-LLM apps.
+            Its CPU backend, <span class="mono">ggml-cpu</span>, falls back to slow code on ARM cores without SDOT or FP16
+            arithmetic, such as the Pi&nbsp;4's Cortex-A72. Our fixes target exactly that path.</p>
+        </div>
+        <div class="up-right">
+          <article class="up-card">
+            <h3><span class="up-no">PR 1</span> int16 dot products <small>Fix 1</small></h3>
+            <p>A faster 4-bit and 8-bit dot product when SDOT is missing.</p>
+            <p class="up-ev"><span>kernel 19.3 → 14.8 cycles/block</span><span>prompt 7.89 → 10.00 tok/s</span><span class="ok">bit-identical</span></p>
+          </article>
+          <article class="up-card">
+            <h3><span class="up-no">PR 2</span> FP16-free attention <small>Fix 2</small></h3>
+            <p>Attention over the KV cache without FP16 arithmetic round trips.</p>
+            <p class="up-ev"><span>4k attention, 16/8/4-bit: 493 / 273 / 149 → 193 / 156 / 102 ms</span><span class="ok">byte-identical on 8/4-bit caches</span></p>
+          </article>
+          <article class="up-card">
+            <h3><span class="up-no">PR 3</span> 4×N int16 GEMM + KV-cache v2 <small>v2</small></h3>
+            <p>Reuses each weight load for several tokens and queries: prompts and guess-and-check.</p>
+            <p class="up-ev"><span>prompt 7.89 → 15.40 tok/s (1.95×)</span><span>4k, 5 queries 3.89×</span><span class="ok">244 + 66 float64 checks</span></p>
+          </article>
+        </div>
+      </div>
+      <ol class="up-path">
+        <li><b>Discuss</b><span>an issue with <span class="mono">llama-bench</span> numbers from a Pi&nbsp;4</span></li>
+        <li><b>Gate</b><span>used only when the CPU lacks SDOT or FP16; other CPUs unchanged</span></li>
+        <li><b>Test</b><span><span class="mono">test-backend-ops</span> against the reference, plus our checks</span></li>
+        <li><b>Review</b><span>one small PR per fix, following CONTRIBUTING.md and its AI-usage policy</span></li>
+      </ol>
+    </div></div></section>
+
+    <section class="slide" id="takeaways"><div class="slide-fit"><div class="slide-canvas screen">
+      <h2>Takeaways</h2>
+      <ol class="takeaways">
+        <li><b>Writing is a memory problem.</b> On the Pi&nbsp;4, decoding reads every weight once per token; above
+          0.97&nbsp;GHz (4-bit) and at every clock (8-bit) the RAM, not the CPU, sets the speed. In the model,
+          twice the bandwidth adds 70%, a faster dot-product instruction 3%.</li>
+        <li><b>Faster math pays where the work is math.</b> The two patches leave plain writing at the wall but speed up reading
+          a prompt (7.89 → 15.40&nbsp;tok/s, 1.95× with v2), guess-and-check (2.06× on code)
+          and attention over a long conversation (3.89× at 4k with five queries).</li>
+        <li><b>Same answers.</b> Fix 1 is bit-identical, Fix 2 byte-identical on quantized caches and more accurate on 16-bit,
+          and v2 matches float64 references in 244 + 66 checks.</li>
+        <li><b>Measure the wall with the workload's own pattern.</b> The Pi&nbsp;5 prediction missed because its two tests did not
+          do what decoding does; the next gains come from cheaper drafting and repacked weights, not more micro-tuning.</li>
+      </ol>
+      <p class="questions">Questions?</p>
+    </div></div></section>
   </main>
+  <div id="tooltip" class="tooltip slide-tip" role="status" hidden></div>
 
   <script src="app.js"></script>
+  <script src="slides.js"></script>
   <noscript>This page needs JavaScript to draw the instrument from data.json.</noscript>
 </body>
 </html>

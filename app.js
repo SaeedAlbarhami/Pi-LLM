@@ -1415,8 +1415,8 @@
       if (event.target instanceof Element && event.target.matches("input, textarea, select")) return;
       if (event.metaKey || event.ctrlKey || event.altKey) return;
       // Keys move through the page as through a slide deck; a presentation clicker sends PageDown/PageUp or the
-      // arrows. On the machine they step through the tour, and after its last step they go on to the sections
-      // below, one section per press. No key changes a setting.
+      // arrows. On the machine they step through the tour; before its first step and after its last they go on to
+      // the slides above and below it, one slide per press. No key changes a setting.
       const key = event.key;
       const forward = key === "PageDown" || key === "ArrowRight" || key === "n" || key === "N";
       const back = key === "PageUp" || key === "ArrowLeft" || key === "p" || key === "P";
@@ -1427,19 +1427,20 @@
   }
 
   function keyOnMachine(forward) {
+    const here = sectionList().indexOf($("machine"));
     if (forward && tour.index < STEPS.length - 1) nextStep();
-    else if (forward) return goSection(1);
+    else if (forward) return goSection(here + 1);
     else if (tour.index > 0) prevStep();
-    else return false;
+    else return goSection(here - 1);
     return true;
   }
 
   // Below the machine: the section whose top has passed a line a third of the way down the screen is the one on
   // show. Forward shows the rest of it first if the screen is too short for all of it, then the next section; back
-  // returns to its top first, then the previous section. Section 0 is the machine itself. Past the last section
-  // the key does nothing.
+  // returns to its top first, then the previous section. The sections, in page order, are the opening slides, the
+  // machine and the slides after it. Past the last section the key does nothing.
   function sectionList() {
-    return [$("machine")].concat(Array.from(document.querySelectorAll(".chapter")));
+    return Array.from(document.querySelectorAll("#machine, .chapter, .slide"));
   }
 
   function keyBelow(forward) {
@@ -1471,7 +1472,9 @@
   function goSection(index) {
     const target = sectionList()[index];
     if (!target) return false;
-    target.scrollIntoView({ behavior: scrollMode(), block: "start" });
+    // The machine is shown as the page used to open on it: from the header above the dock.
+    const to = target.id === "machine" ? document.querySelector(".top") : target;
+    to.scrollIntoView({ behavior: scrollMode(), block: "start" });
     return true;
   }
 
