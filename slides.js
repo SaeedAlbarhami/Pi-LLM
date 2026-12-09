@@ -858,6 +858,21 @@
   // On a phone it keeps at least half size and scrolls sideways.
   const SLIDE_W = 1520, SLIDE_H = 788;
   const slides = $$(".slide");
+
+  // Slide numbers: the two opening slides, then the tour as one slide (it is one page; its steps are "Step N of 10"),
+  // then the team's slides, so the tour is 03 and the first slide after it 04. A slide's number sits in its top
+  // margin, clear of its content; the tour's sits at the right of the line above its title.
+  const machine = $("#machine");
+  const total = pad2(slides.length + 1);
+  slides.forEach((s, i) => {
+    const after = machine.compareDocumentPosition(s) & Node.DOCUMENT_POSITION_FOLLOWING;
+    const num = document.createElement("span");
+    num.className = "slide-num";
+    num.textContent = pad2(i + 1 + (after ? 1 : 0)) + " / " + total;
+    $(".slide-canvas", s).appendChild(num);
+  });
+  const tourNum = $("#tour-num");
+  if (tourNum) tourNum.textContent = pad2($$(".opening .slide").length + 1) + " / " + total;
   function fitSlides() {
     for (const s of slides) {
       const fitBox = $(".slide-fit", s), canvas = $(".slide-canvas", s);
