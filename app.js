@@ -199,7 +199,7 @@
     const clip = el("clipPath", { id: "pipe-clip" }, defs);
     const clipRect = el("rect", {}, clip);
 
-    const r = { svg: svg, clipRect: clipRect, cells: [], packets: [], cores: [], lastPackets: 0, lit: -1, ramKey: "" };
+    const r = { svg: svg, clipRect: clipRect, cells: [], packets: [], cores: [], lastPackets: 0, ramKey: "" };
 
     // RAM
     el("rect", { x: 8, y: 8, width: 220, height: 314, rx: 16, class: "rig-box" }, svg);
@@ -228,7 +228,7 @@
 
     // Time per token, small
     r.miniTitle = label(svg, 244, 238, "rig-v", "");
-    label(svg, 244, 253, "rig-s", "The longer bar sets the pace.");
+    label(svg, 244, 253, "rig-s", "The longer bar decides the speed.");
     r.mini = ["cpu", "mem"].map((kind, i) => {
       const y = 262 + i * 30;
       label(svg, 244, y + 11, "rig-s", kind === "cpu" ? "Cores" : "RAM");
@@ -279,7 +279,6 @@
     if (rig.ramKey !== ramKey) {
       rig.cells.forEach((cell, i) => cell.setAttribute("class", i < modelCells ? "cell model" : "cell"));
       rig.ramKey = ramKey;
-      rig.lit = -1;
     }
     rig.ramSpec.textContent = b.ram_gb + " GB · " + b.dram;
     rig.ramWhat.textContent = m.whatif && state.dram ? "×" + dramFactor() + " (model)" : "";
@@ -287,7 +286,7 @@
     rig.miniTitle.textContent = "Time for one token (" + modelWord + ")";
     rig.coreNote.textContent = "Busy and waiting: " + modelWord;
     rig.ramFoot.textContent = "Weights: " + m.size.toFixed(2) + " GB, loaded once";
-    rig.ramFoot2.textContent = "Every token reads all of them again";
+    rig.ramFoot2.textContent = "They stay here between tokens";
 
     const h = Math.max(22, Math.min(84, 16 + m.capacity * 5.2));
     const top = PIPE_Y - h / 2;
@@ -325,14 +324,16 @@
       speed: (m.streamed * 10 * spacing) / lanes
     };
     rig.busTitle.textContent = "Weights to the cores: " + m.streamed.toFixed(2) + " GB/s";
-    rig.busUse.textContent = (onPi5() ? "post hoc limit " : "model limit ") + m.capacity.toFixed(2) + " GB/s · " +
-      Math.round(m.share * 100) + "% of it";
+    // The most the RAM can send is the model's ceiling (eta x bandwidth). Measured flow can reach it or pass it by a
+    // point or two, within the model's error, so from 99.5% on the page says "as much as" rather than 100% or 101%.
+    rig.busUse.textContent = (m.share >= 0.995 ? "As much as the RAM can send" :
+      Math.round(m.share * 100) + "% of the most the RAM can send") + " (" + (onPi5() ? "post hoc" : "model") + ")";
     if (m.bound === "memory") {
-      rig.busNote.textContent = (m.share >= 0.995 ? "At" : "Near") + " the limit: weights cannot";
-      rig.busNote2.textContent = "arrive faster, so the cores wait.";
+      rig.busNote.textContent = "The RAM is the bottleneck:";
+      rig.busNote2.textContent = "the cores wait for weights.";
     } else {
-      rig.busNote.textContent = "Below the limit: the cores,";
-      rig.busNote2.textContent = "not the memory, are the slower part.";
+      rig.busNote.textContent = "The RAM keeps up:";
+      rig.busNote2.textContent = "the CPU is the bottleneck.";
     }
     rig.cacheSize.textContent = b.cache_label;
     const scale = boardTimeScale();
@@ -353,11 +354,10 @@
       core.g.setAttribute("class", on ? "" : "core-off");
       core.box.setAttribute("class", "core" + (on ? " on" : ""));
       core.busy.setAttribute("width", on ? 70 * m.busy : 0);
-      core.status.textContent = on ? (m.bound === "compute" ? "sets the pace" : "waits for RAM") : "not used";
+      core.status.textContent = on ? (m.bound === "compute" ? "bottleneck" : "waits for RAM") : "not used";
       core.busyText.textContent = on ? "busy " + Math.round(m.busy * 100) + "%" : "";
       core.waitText.textContent = on ? "waits " + (100 - Math.round(m.busy * 100)) + "%" : "";
     });
-    rig.lit = -1;
     $("rig-read").textContent = barsInWords(m);
   }
 
@@ -369,7 +369,7 @@
     let text = (onPi5() ? "In the post hoc model" : "In the model") + ", one token needs " + ms(m.tc) +
       " of arithmetic from the cores and " + ms(m.tm) + " for the RAM to send all " + m.size.toFixed(2) +
       " GB of weights. The two mostly overlap, so the longer bar, here " +
-      (m.bound === "compute" ? "the cores" : "the RAM") + ", sets the pace. Adding the " +
+      (m.bound === "compute" ? "the cores" : "the RAM") + ", decides the speed. Adding the " +
       Math.round((1 - omega()) * 100) + "% of the shorter bar that does not overlap gives " + ms(m.total) + " per token" +
       (m.whatif
         ? ", or " + m.rate.toFixed(2) + " tokens per second."
@@ -404,18 +404,9 @@
     for (let i = used; i < rig.lastPackets; i += 1) rig.packets[i].setAttribute("visibility", "hidden");
     rig.lastPackets = used;
 
-    // The weights stay in RAM (light squares). A short band moves through them once per token: each token reads
-    // every weight again. It is a read, not a load, so the squares behind the band go back to resting.
+    // The RAM grid stays still: the weights are loaded once and stay there. Reading them for every token is shown by
+    // the packets in the pipe. Each core's playhead crosses its busy and waiting shares once per token.
     const scan = !still && current.rate <= FAST;
-    const band = Math.max(3, Math.round(rig.modelCells / 5));
-    const lit = scan ? Math.floor(anim.phase * (rig.modelCells + band)) : -2;
-    if (lit !== rig.lit) {
-      for (let i = 0; i < rig.modelCells; i += 1) {
-        const reading = i <= lit && i > lit - band;
-        rig.cells[i].setAttribute("class", lit === -2 ? "cell model hot" : reading ? "cell read" : "cell model");
-      }
-      rig.lit = lit;
-    }
     rig.cores.forEach((core, i) => {
       const show = scan && i < state.threads;
       core.head.setAttribute("visibility", show ? "visible" : "hidden");
@@ -717,7 +708,7 @@
 
     if (knee != null) {
       el("line", { x1: xOf(knee), x2: xOf(knee), y1: pad.t, y2: plotB, class: "roof-knee" }, svg);
-      const kneeText = label(svg, xOf(knee) + 6, plotB - 10, "roof-label", paperKnee ? "knee " + (knee / 1000).toFixed(2) + " GHz: the walls cross" : "knee: the walls cross");
+      const kneeText = label(svg, xOf(knee) + 6, plotB - 10, "roof-label", paperKnee ? "walls cross at " + (knee / 1000).toFixed(2) + " GHz" : "walls cross");
       boxes.push([xOf(knee) + 6, xOf(knee) + 10 + kneeText.getComputedTextLength(), plotB - 24, plotB]);
     }
 
@@ -748,12 +739,12 @@
     place(callout, hereX + nudge, anchor, [hereY + 28, over - 14, hereY + 24].concat(
       [1, 2, 3, 4, 5].reduce((list, k) => list.concat([hereY + 28 + 18 * k, over - 14 - 18 * k]), [])));
 
-    // With no crossing between the lowest and the highest clock there is no knee; say so where the eye looks for one.
+    // With no crossing between the lowest and the highest clock, say so where the eye looks for one.
     if (knee == null) {
       const mid = pts[Math.floor(pts.length / 2)];
       const gapY = (yOf(Math.min(yMax, mid.c)) + yOf(Math.min(yMax, mid.mem))) / 2 + 5;
       const note = label(svg, xOf(mid.f), gapY, "no-knee",
-        "No knee: the walls do not cross between " + (fMin / 1000).toFixed(1) + " and " + ghz(fMax), "middle");
+        "The walls do not cross between " + (fMin / 1000).toFixed(1) + " and " + ghz(fMax), "middle");
       place(note, xOf(mid.f), "middle", [gapY, gapY - 22, gapY + 22, plotB - 10, pad.t + 20]);
     }
 
@@ -780,14 +771,14 @@
       "the RAM can deliver the weights. Decode runs into the lower wall (thick line); the model's speed (dashed) stays " +
       "just under it, and the dots are measured medians" + (t === 4 ? "" : ", here only at " + ghz(threadClock())) + ". ";
     if (paperKnee) {
-      summary += "The walls cross at the knee, " + (knee / 1000).toFixed(2) + " GHz: below it decode is compute-bound, " +
+      summary += "The walls cross at " + (knee / 1000).toFixed(2) + " GHz: below it decode is compute-bound, " +
         "above it memory-bound.";
     } else if (knee != null) {
       summary += "In the model the walls cross within the clocks shown: below the crossing the cores are the slower " +
         "part, above it the RAM.";
     } else {
-      summary += "The walls do not cross between " + (fMin / 1000).toFixed(1) + " and " + ghz(fMax) + ", so there is " +
-        "no knee: " + (pts[0].cpuLow
+      summary += "The walls do not cross between " + (fMin / 1000).toFixed(1) + " and " + ghz(fMax) + ": " +
+        (pts[0].cpuLow
           ? "the CPU wall is the lower one at every clock shown, and each clock step speeds decode up."
           : "the memory wall is the lower one at every clock shown, and a faster clock helps only as much as the RAM " +
             "speeds up with it.");
@@ -816,10 +807,10 @@
     // The paper states the bound on the Pi 4 for four threads (either side of the knee) and for one thread at
     // 1.8 GHz; anything else is the model's reading.
     const paperBound = !onPi5() && !m.whatif && (state.threads === 4 || state.threads === 1);
-    lamp.textContent = onPi5()
-      ? (m.bound === "compute" ? "Compute-bound" : "Memory-bound") + " · post hoc model"
-      : (m.bound === "compute" ? "Compute-bound · the cores set the pace" : "Memory-bound · the cores wait for the RAM") +
-        (paperBound ? "" : " · model");
+    // Plain words on the badge (the walls chart names the bounds compute-bound and memory-bound); short enough for
+    // one line at every width.
+    lamp.textContent = (m.bound === "compute" ? "CPU" : "RAM") + " is the bottleneck" +
+      (onPi5() ? " · post hoc model" : paperBound ? "" : " · model");
     $("rate").textContent = tok(m.rate);
     $("rate").classList.toggle("modelled", m.whatif);
     const tag = $("rate-tag");
@@ -856,9 +847,9 @@
       (m.whatif ? "modelled" : "measured") + " rate. Each token reads the " + m.size.toFixed(2) + " GB of weights.";
     $("rig-summary").textContent =
       "RAM holds " + m.size.toFixed(2) + " GB of weights in " + b.ram_gb + " GB. Weights stream to the cores at " +
-      m.streamed.toFixed(2) + " GB/s against the " + (onPi5() ? "post hoc model's" : "model's") + " memory limit of " +
-      m.capacity.toFixed(2) + " GB/s. " + state.threads + " of 4 cores work; in the model each is busy " +
-      Math.round(m.busy * 100) + "% of every token. " + tok(m.rate) + " tokens per second, " + m.bound + "-bound" +
+      m.streamed.toFixed(2) + " GB/s, " + (m.share >= 0.995 ? "as much as" : Math.round(m.share * 100) + "% of the most") +
+      " the RAM can send in the " + (onPi5() ? "post hoc model" : "model") + " (" + m.capacity.toFixed(2) + " GB/s). " +
+      state.threads + " of 4 cores work; in the model each is busy " + Math.round(m.busy * 100) + "% of every token. " + tok(m.rate) + " tokens per second, " + m.bound + "-bound" +
       (paperBound ? "." : " in the " + (onPi5() ? "post hoc model." : "model."));
     startMotion();
   }
@@ -910,13 +901,13 @@
       }
     },
     {
-      title: "The knee: the walls cross",
+      title: "Where the walls cross",
       setup: { board: "pi4", quant: "Q4_0", threads: 4, mhz: 900, sdot: false, dram: false },
       sweep: [{ mhz: 1000 }],
       // Paper abstract, V-C1 and Fig. 2 (knee given by the model, about 0.97 GHz).
       text: () =>
-        "In the model the two walls cross near " + (data.meta.knee_mhz.Q4_0 / 1000).toFixed(2) + " GHz, the knee. " +
-        "Below it the cores set the pace; above it the RAM does."
+        "In the model the two walls cross near " + (data.meta.knee_mhz.Q4_0 / 1000).toFixed(2) + " GHz (the paper " +
+        "calls this the knee). Below it the CPU is the bottleneck; above it the RAM is."
     },
     {
       title: "The memory wall",
@@ -959,7 +950,7 @@
       text: () =>
         "8-bit weights are " + data.meta.weight_gb.Q8_0.toFixed(2) + " GB, " + data.meta.bytes_ratio.toFixed(2) +
         "× the bytes of 4-bit, and at 1.8 GHz 4-bit is " + q4OverQ8(1800).toFixed(2) + "× faster: speed follows " +
-        "the bytes read. 8-bit is memory-bound at every clock."
+        "the bytes read. With 8-bit the RAM is the bottleneck at every clock."
     },
     {
       title: "A faster CPU kernel barely helps",

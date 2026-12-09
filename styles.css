@@ -263,9 +263,7 @@ h3 { font-size: 1.7rem; margin: 0 0 0.4rem; }
 .rig-what.compute { fill: var(--compute); }
 .rig-clock { font-family: var(--display); font-size: 24px; font-weight: 600; fill: var(--compute); }
 .cell { fill: #ece3d3; }
-.cell.model { fill: #a9d3cb; }
-.cell.model.hot { fill: #5fae9f; }
-.cell.read { fill: var(--memory); }
+.cell.model { fill: #86c1b5; }
 .pipe { fill: #edf5f2; stroke: var(--memory); stroke-width: 1.4; transition: y 250ms ease, height 250ms ease; }
 .pipe.full { fill: #d7ebe5; stroke-width: 2.6; }
 .packet { fill: var(--memory); }
