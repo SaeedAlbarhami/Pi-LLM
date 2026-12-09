@@ -79,10 +79,6 @@
     return state.sweep === "clock" ? freq() : threadClock();
   }
 
-  function q4OverQ8(mhz) {
-    return h1Cell("Q4_0", mhz).median / h1Cell("Q8_0", mhz).median;
-  }
-
   function snapThreads() {
     state.sweep = "threads";
     state.freqIndex = freqs().indexOf(threadClock());
@@ -820,7 +816,7 @@
         "reads, and the arithmetic code the software really runs there.";
       if (predicted != null) {
         summary += " The red cross is the prediction written before the runs: " + P.fvBasePred + " tokens per second " +
-          "at 2.4 GHz, against " + P.fvBaseMeas + " measured in the baseline run.";
+          "at 2.4 GHz with four threads, where the paper reports " + P.fvBaseMeas + " measured.";
       }
     }
     $("roof-summary").textContent = summary;
@@ -890,145 +886,282 @@
 
   // ---------------------------------------------------------------- the tour
 
-  const tour = { index: 0, timers: [], off: false };
+  // The tour follows the page. Each step's text is written for the board and weight format on screen, so changing a
+  // setting rewrites the step instead of dimming it. Each step sets the board, threads, clock and what-ifs its story
+  // needs; the weight format the user picks stays for the rest of the tour (step 6 shows 4-bit, then 8-bit).
+  // Sentences about the clock sweep name "four threads" while another thread count is on screen, so a sentence can
+  // never be read as a claim about a cell it does not describe.
+  const tour = { index: 0, timers: [], touched: false, quant: "Q4_0" };
+  const WORDS = ["One", "Two", "Three", "Four"];
 
   function pi4Cell(quant, mhz) {
     return data.h1.find((row) => row.quant === quant && row.f_mhz === mhz);
-  }
-
-  function pi4Threads(quant, threads) {
-    return data.threads.find((row) => row.quant === quant && row.threads === threads);
   }
 
   function triad(mhz, threads) {
     return data.stream.find((row) => row.f_mhz === mhz && row.threads === threads).triad;
   }
 
+  function readOnly(mhz, threads) {
+    return data.pi5.read.find((row) => row.f_mhz === mhz && row.threads === threads).GBps;
+  }
+
   function gainPct(from, to) {
     return (to / from - 1) * 100;
   }
 
+  // The Pi 4's 4-bit over 8-bit speed at one clock of its four-thread sweep, whatever board is on screen.
+  function pi4Q4OverQ8(mhz) {
+    return pi4Cell("Q4_0", mhz).median / pi4Cell("Q8_0", mhz).median;
+  }
+
+  function eight() {
+    return state.quant === "Q8_0";
+  }
+
+  function gbOf(quant) {
+    return data.meta.weight_gb[quant].toFixed(2);
+  }
+
+  // What the measured sentences assume that the screen may not show: four threads, and the real board (no what-if).
+  function unshown() {
+    const list = [];
+    if (state.threads !== 4) list.push("four threads");
+    if (whatifOn()) list.push("no what-if");
+    return list;
+  }
+
+  function andList(list) {
+    return list.length < 2 ? list.join("") : list.slice(0, -1).join(", ") + " and " + list[list.length - 1];
+  }
+
+  function withFour(sentence) {
+    const list = unshown();
+    if (!list.length) return sentence;
+    const lead = list.length === 1 && whatifOn() ? "Without the what-if, " : "With " + andList(list) + ", ";
+    return lead + sentence.charAt(0).toLowerCase() + sentence.slice(1);
+  }
+
+  function with8(rest) {
+    const list = unshown();
+    list.splice(list.indexOf("no what-if") >= 0 ? list.length - 1 : list.length, 0, "8-bit weights");
+    return "With " + andList(list) + ", " + rest;
+  }
+
+  function at18() {
+    return state.threads === 4 ? "at 1.8 GHz" : "at 1.8 GHz with four threads";
+  }
+
+  const WHATIF_OFF = "The what-ifs use the Pi 4 model, so they are off on the Pi 5; pick the Pi 4 to try them.";
+
   // Every sentence here is checked against the paper as submitted (the Overleaf PDF of 2026-12-09); the section of
-  // that PDF holding the same statement is noted beside it. Numbers the paper does not state are not quoted.
+  // that PDF holding the same statement is noted beside it. Every number quoted is printed in that PDF; readings the
+  // paper does not print (other medians, 8-bit what-if gains) are left to the readouts, which label them.
   const STEPS = [
     {
-      title: "One token, one full read",
-      setup: { board: "pi4", quant: "Q4_0", threads: 4, mhz: 600, sdot: false, dram: false },
-      // Paper III-C (one pass over all weights per token; the counters confirm every weight byte crosses the L2 once
-      // per token) and Table I (1 MB L2).
+      title: () => "One token, one full read",
+      setup: { board: "pi4", threads: 4, mhz: 600, sdot: false, dram: false },
+      // Paper III-C (one pass over all weights per token; the weights are far larger than any cache), V-B5 (Pi 4
+      // counters: every weight byte crosses the L2 once per token, 1.02x for Q4_0 and 1.01x for Q8_0), III-B
+      // (968 MB and 1.83 GB) and Table I (1 MB L2 on the Pi 4, 2 MB L3 on the Pi 5). The counters were read on the
+      // Pi 4, so the Pi 5 text says so.
       text: () =>
-        "An LLM writes its answer one token at a time. For every token the Pi reads all " +
-        data.meta.weight_gb.Q4_0.toFixed(2) + " GB of weights from RAM; the " + data.meta.boards.pi4.cache_label +
-        " cache is far too small to keep them. This is measured, not assumed: the chip's own counters show it."
+        "An LLM writes its answer one token at a time. For every token the Pi reads all " + gbOf(state.quant) +
+        " GB of weights from RAM; the " + boardInfo().cache_label + " cache is far too small to keep them. " +
+        (onPi5()
+          ? "On the Pi 4 this is measured, not assumed: its chip's own counters show it."
+          : "This is measured, not assumed: the chip's own counters show it.")
     },
     {
-      title: "Turn up the clock",
-      setup: { board: "pi4", quant: "Q4_0", threads: 4, mhz: 600, sdot: false, dram: false },
+      title: () => "Turn up the clock",
+      setup: { board: "pi4", threads: 4, mhz: 600, sdot: false, dram: false },
       sweep: [{ mhz: 700 }, { mhz: 800 }, { mhz: 900 }],
-      // Paper V-B2 (+51% for 50% more clock, compute-bound).
+      // Paper V-B2 (Q4_0: +51% for 50% more clock from 0.6 to 0.9 GHz, compute-bound), V-C1 (Q8_0 memory-bound
+      // throughout) and Table I (Pi 5 clocks 1.5-2.4 GHz). On the
+      // Pi 5 the bound is the corrected model's reading (V-D3): memory at every clock, both formats, four threads.
       text: () => {
-        const a = pi4Cell("Q4_0", 600);
-        const b = pi4Cell("Q4_0", 900);
-        return "From 0.6 to 0.9 GHz, " + gainPct(600, 900).toFixed(0) + "% more clock gives " +
-          gainPct(a.median, b.median).toFixed(0) + "% more tokens. The cores are the slower part: the speed is on the " +
-          "CPU wall.";
+        if (onPi5()) {
+          return "The Pi 5's clock runs from 1.5 to 2.4 GHz (the Pi 4's from 0.6 to 1.8). In the corrected model, " +
+            "chosen after the runs, the RAM is the bottleneck at every Pi 5 clock with four threads, for both formats.";
+        }
+        if (eight()) {
+          return with8("the cores are not the slower part even at 0.6 GHz: the RAM is the bottleneck at every clock. " +
+            "With 4-bit, 50% more clock from 0.6 to 0.9 GHz gives " +
+            gainPct(pi4Cell("Q4_0", 600).median, pi4Cell("Q4_0", 900).median).toFixed(0) + "% more tokens.");
+        }
+        return withFour("From 0.6 to 0.9 GHz, " + gainPct(600, 900).toFixed(0) + "% more clock gives " +
+          gainPct(pi4Cell("Q4_0", 600).median, pi4Cell("Q4_0", 900).median).toFixed(0) + "% more tokens: in that " +
+          "range the cores are the slower part, and the speed is on the CPU wall.");
       }
     },
     {
-      title: "Where the walls cross",
-      setup: { board: "pi4", quant: "Q4_0", threads: 4, mhz: 900, sdot: false, dram: false },
+      // On the Pi 5 the corrected walls do not cross at any thread count. On the Pi 4 the title is firm only for the
+      // four-thread walls of the real board; with other threads or a what-if the chart decides, so the title asks.
+      title: () => (onPi5() ? "The walls do not cross" : unshown().length ? "Do the walls cross?" :
+        eight() ? "The walls do not cross" : "Where the walls cross"),
+      setup: { board: "pi4", threads: 4, mhz: 900, sdot: false, dram: false },
       sweep: [{ mhz: 1000 }],
-      // Paper abstract, V-C1 and Fig. 2 (knee given by the model, about 0.97 GHz).
-      text: () =>
-        "In the model the two walls cross near " + (data.meta.knee_mhz.Q4_0 / 1000).toFixed(2) + " GHz (the paper " +
-        "calls this the knee). Below it the CPU is the bottleneck; above it the RAM is."
-    },
-    {
-      title: "The memory wall",
-      setup: { board: "pi4", quant: "Q4_0", threads: 4, mhz: 1200, sdot: false, dram: false },
-      sweep: [{ mhz: 1300 }, { mhz: 1400 }, { mhz: 1500 }, { mhz: 1600 }, { mhz: 1700 }, { mhz: 1800 }],
-      // Paper V-B2 (+2.4% for 50% more clock, memory-bound).
+      // Paper abstract, V-C1 and Fig. 2 (the Q4_0 knee given by the model, about 0.97 GHz; Q8_0 memory-bound
+      // throughout). On the Pi 5 the walls are the corrected model's (V-D3), and they do not cross from 1.5 to 2.4 GHz.
       text: () => {
-        const a = pi4Cell("Q4_0", 1200);
-        const b = pi4Cell("Q4_0", 1800);
-        return "From 1.2 to 1.8 GHz, " + gainPct(1200, 1800).toFixed(0) + "% more clock buys only " +
-          gainPct(a.median, b.median).toFixed(1) + "% more tokens. The speed has hit the memory wall: the cores wait " +
-          "for the weights.";
+        if (onPi5()) {
+          return "On the Pi 5, in the corrected model chosen after the runs, the walls do not cross between 1.5 and " +
+            "2.4 GHz: with four threads the RAM is the bottleneck at every clock, for both formats.";
+        }
+        if (eight()) {
+          return with8("the walls do not cross in the model, and the RAM is the bottleneck at every clock. With " +
+            "4-bit they cross near " + P.pfKneeQfour + " GHz (the paper calls this the knee).");
+        }
+        return withFour("In the model the two walls cross near " + P.pfKneeQfour + " GHz, which the paper calls the " +
+          "knee: below it the CPU is the bottleneck, above it the RAM.");
       }
     },
     {
-      title: "More threads help, until the RAM is the limit",
-      setup: { board: "pi4", quant: "Q4_0", threads: 1, mhz: 1800, sdot: false, dram: false, sweep: "threads" },
+      title: () => "The memory wall",
+      setup: { board: "pi4", threads: 4, mhz: 1200, sdot: false, dram: false },
+      sweep: [{ mhz: 1300 }, { mhz: 1400 }, { mhz: 1500 }, { mhz: 1600 }, { mhz: 1700 }, { mhz: 1800 }],
+      // Paper V-B2 (Q4_0: +2.4% for 50% more clock from 1.2 to 1.8 GHz, memory-bound), V-C1 (Q8_0 memory-bound
+      // throughout) and Fig. 2 (Q4_0 3.48 and Q8_0 1.93 tokens/s at 1.8 GHz, printed in it). Pi 5: the corrected
+      // model's reading (V-D3).
+      text: () => {
+        if (onPi5()) {
+          return "In the corrected model, chosen after the runs, the Pi 5's cores wait for the weights at every clock " +
+            "from 1.5 to 2.4 GHz with four threads, for both formats: the RAM is the bottleneck.";
+        }
+        if (eight()) {
+          return with8("the RAM is the bottleneck at every clock and the cores wait for the weights: at 1.8 GHz the " +
+            "speed is " + tok(pi4Cell("Q8_0", 1800).median) + " tokens per second, against " +
+            tok(pi4Cell("Q4_0", 1800).median) + " for 4-bit.");
+        }
+        return withFour("From 1.2 to 1.8 GHz, " + gainPct(1200, 1800).toFixed(0) + "% more clock buys only " +
+          gainPct(pi4Cell("Q4_0", 1200).median, pi4Cell("Q4_0", 1800).median).toFixed(1) + "% more tokens: in that " +
+          "range the speed is on the memory wall, and the cores wait for the weights.");
+      }
+    },
+    {
+      title: () => "More threads help, up to a point",
+      setup: { board: "pi4", threads: 1, mhz: 1800, sdot: false, dram: false, sweep: "threads" },
       sweep: [{ threads: 2 }, { threads: 3 }, { threads: 4 }, { threads: 3 }],
       pace: 1200,
-      // Paper III-A (one LPDDR4 channel shared by four cores), V-B3 (STREAM 4.87 -> 3.87 GB/s, threads contend
-      // for one channel) and V-B4 (best 3, +7%). The lamp shows the bound as the sweep runs (V-B6: one thread
-      // compute-bound, four threads memory-bound).
+      // Pi 4: paper III-A (one LPDDR4 channel shared by four cores), V-B3 (STREAM 4.87 -> 3.87 GB/s at 1.8 GHz,
+      // threads contend for one channel) and V-B4 (fastest with 3 threads for Q4_0 and 2 for Q8_0, 7% and 11% faster
+      // than four). Pi 5: V-D2 (read-only bandwidth 14.14 -> 12.76 GB/s from one to four threads at 2.4 GHz) and
+      // V-D3 (the best thread count, two). The lamp shows the bound as the sweep runs (V-B6).
       text: () => {
-        const best = data.threads
-          .filter((row) => row.quant === "Q4_0")
-          .reduce((a, b) => (b.median > a.median ? b : a));
-        const four = pi4Threads("Q4_0", 4);
+        if (onPi5()) {
+          return "On the Pi 5 a memory test that only reads drops only a little with more threads: " +
+            readOnly(2400, 1).toFixed(2) + " GB/s with one thread, " + readOnly(2400, 4).toFixed(2) + " with four. " +
+            "Two threads are fastest.";
+        }
+        const best = Number(eight() ? P.pfBestTQeight : P.pfBestTQfour);
         return "More threads put more cores to work, but they share one memory channel, which delivers less as they " +
-          "compete (a memory speed test: " + triad(1800, 1).toFixed(2) + " GB/s with one thread, " + triad(1800, 4).toFixed(2) +
-          " with four). " + ["One", "Two", "Three", "Four"][best.threads - 1] + " threads are fastest, " +
-          gainPct(four.median, best.median).toFixed(0) +
+          "compete (a memory speed test: " + triad(1800, 1).toFixed(2) + " GB/s with one thread, " +
+          triad(1800, 4).toFixed(2) + " with four). " +
+          (whatifOn() ? "Without the what-if, " + WORDS[best - 1].toLowerCase() : WORDS[best - 1]) + " threads are fastest" +
+          (eight() ? " for 8-bit" : "") + ", " + (eight() ? P.pfBestGainQeight : P.pfBestGainQfour) +
           "% faster than four.";
       }
     },
     {
-      title: "Bigger weights, fewer tokens",
-      setup: { board: "pi4", quant: "Q8_0", threads: 4, mhz: 1800, sdot: false, dram: false },
-      // Paper III-B (968 MB, 1.83 GB), V-B1 (1.89x size ratio, throughput follows the bytes read), V-B2 (1.81x at
-      // 1.8 GHz) and V-C1 (Q8_0 memory-bound throughout).
-      text: () =>
-        "8-bit weights are " + data.meta.weight_gb.Q8_0.toFixed(2) + " GB, " + data.meta.bytes_ratio.toFixed(2) +
-        "× the bytes of 4-bit, and at 1.8 GHz 4-bit is " + q4OverQ8(1800).toFixed(2) + "× faster: speed follows " +
-        "the bytes read. With 8-bit the RAM is the bottleneck at every clock."
+      title: () => "Bigger weights, fewer tokens",
+      setup: { board: "pi4", quant: "Q4_0", threads: 4, mhz: 1800, sdot: false, dram: false },
+      sweep: [{ quant: "Q8_0" }],
+      pace: 1600,
+      // Paper III-B (968 MB, 1.83 GB), V-B1 (1.89x size ratio; throughput follows the bytes read), V-B2 (1.81x at
+      // 1.8 GHz, four threads) and V-C1 (Q8_0 memory-bound throughout). Pi 5: the corrected model's reading (V-D3).
+      text: () => {
+        const head = "8-bit weights are " + gbOf("Q8_0") + " GB, " + data.meta.bytes_ratio.toFixed(2) +
+          "× the bytes of 4-bit. ";
+        if (onPi5()) {
+          return head + "On the Pi 4 at 1.8 GHz with four threads, 4-bit is " + pi4Q4OverQ8(1800).toFixed(2) +
+            "× faster: speed follows the bytes read. On the Pi 5, in the corrected model, the RAM is the bottleneck " +
+            "for both with four threads.";
+        }
+        return head + withFour("At 1.8 GHz 4-bit is " + pi4Q4OverQ8(1800).toFixed(2) + "× faster: speed follows " +
+          "the bytes read, and the RAM is the bottleneck for 8-bit at every clock.");
+      }
     },
     {
-      title: "Faster arithmetic barely helps",
-      setup: { board: "pi4", quant: "Q4_0", threads: 4, mhz: 1800, sdot: true, dram: false },
-      // Paper III-A (no SDOT on the A72) and V-C3 (1.64x faster int8 kernel adds 3%).
-      text: () =>
-        "The Pi 4's cores lack a special instruction for 8-bit arithmetic that the Pi 5 has. In the model, making " +
-        "the arithmetic " + sdotFactor().toFixed(2) + "× faster adds only " + P.pfSdotGain + "% at 1.8 GHz: the speed is on the " +
-        "memory wall, not the CPU wall."
+      // The title is firm only where the paper's number applies: the Pi 4 at 1.8 GHz with four threads.
+      title: () => (onPi5() ? "Faster arithmetic: a Pi 4 what-if" :
+        state.threads === 4 && activeMhz() === 1800 ? "Faster arithmetic barely helps" : "Does faster arithmetic help?"),
+      setup: { board: "pi4", threads: 4, mhz: 1800, sdot: true, dram: false },
+      // Paper III-A (no SDOT on the A72; the A76 has it), V-C3 (in the model a 1.64x faster int8 kernel adds 3% to
+      // Q4_0 at 1.8 GHz) and V-C1 (memory-bound there). The paper gives the gain for Q4_0 only, so for Q8_0 the step
+      // says only that the model gives less (1.7% against 3.4%); the readout under the machine shows the model's value.
+      text: () => {
+        if (onPi5()) {
+          return "The Pi 5's cores have the special instruction for 8-bit arithmetic that the Pi 4's lack. " + WHATIF_OFF;
+        }
+        return "The Pi 4's cores lack a special instruction for 8-bit arithmetic that the Pi 5 has. In the model, " +
+          "making the arithmetic " + sdotFactor().toFixed(2) + "× faster adds only " + P.pfSdotGain + "% " +
+          (eight() ? "to 4-bit " + at18() + ", and less still to 8-bit" : at18()) + ", because there the real Pi 4 " +
+          "waits on its RAM, not its CPU.";
+      }
     },
     {
-      title: "Faster RAM lifts the memory wall",
-      setup: { board: "pi4", quant: "Q4_0", threads: 4, mhz: 600, sdot: false, dram: true },
+      title: () => (onPi5() ? "Faster RAM: a Pi 4 what-if" : "Faster RAM lifts the memory wall"),
+      setup: { board: "pi4", threads: 4, mhz: 600, sdot: false, dram: true },
       sweep: [700, 800, 900, 1000, 1100, 1200, 1300, 1400, 1500, 1600, 1700, 1800].map((mhz) => ({ mhz: mhz })),
       pace: 420,
-      // Paper V-C3 (doubling DRAM bandwidth adds 70%, a 1.64x kernel 3%) and VII (the model ranks DRAM bandwidth far
-      // above a new instruction).
-      text: () =>
-        "In the model, twice the RAM bandwidth adds " + P.pfDramGain + "% at 1.8 GHz, against " + P.pfSdotGain +
-        "% for faster arithmetic. The model ranks faster RAM far above a new instruction."
+      // Paper V-C3 (in the model doubling DRAM bandwidth adds 70% to Q4_0 at 1.8 GHz, a 1.64x kernel 3%) and VII (the
+      // model ranks DRAM bandwidth far above a new instruction). The paper gives the gains for Q4_0 only, so for Q8_0
+      // the step says only that the model gives more (92% against 70%); the readout shows the model's value.
+      // Table I and III-A for the Pi 5's faster memory system.
+      text: () => {
+        if (onPi5()) {
+          return "The Pi 5 has a faster memory system than the Pi 4. " + WHATIF_OFF;
+        }
+        return "In the model, twice the RAM bandwidth adds " + P.pfDramGain + "% " + (eight() ? "to 4-bit " : "") +
+          at18() + ", against " + P.pfSdotGain + "% for faster arithmetic" + (eight() ? ", and more still to 8-bit" : "") +
+          ": there it ranks faster RAM far above a new instruction.";
+      }
     },
     {
-      title: "The Pi 5 beat the prediction",
-      setup: { board: "pi5", quant: "Q4_0", threads: 4, mhz: 2400, sdot: false, dram: false },
-      // Paper V-D1 (6.81 predicted, 11.75 measured; all 32 cells of the clock sweep, thread sweep and baseline too
-      // low, 39.4% on average). The readout shows the clock-sweep median, a point of Fig. 7 the paper does not print,
-      // so the text quotes only the baseline value the paper prints.
-      text: () =>
-        "Before the Pi 5's speed was measured, the Pi 4 model predicted " + P.fvBasePred + " tokens per second at " +
-        "2.4 GHz. The board measured " + P.fvBaseMeas + " in its baseline run. All " + P.fvMainCells +
-        " predictions across clocks, threads and the baseline were too low, by " + P.fvMainBias + "% on average."
+      title: () => "The Pi 5 beat the prediction",
+      setup: { board: "pi5", threads: 4, mhz: 2400, sdot: false, dram: false },
+      // Paper V-D1 (6.81 predicted and 11.75 measured for Q4_0 at 2.4 GHz and four threads; all 32 cells of the clock
+      // sweep, thread sweep and baseline, both formats in Fig. 7, too low by 39.4% on average) and VII (held-out
+      // settings within 8.3% on the Pi 4). The readout shows the clock-sweep median, a point of Fig. 7 the paper does
+      // not print; the text quotes only the value the paper prints, without saying which run it is (the PDF does not).
+      text: () => {
+        if (!onPi5()) {
+          return "The model, built on this Pi 4, predicts held-out settings within " + P.pfHeldThreads + "%. For the " +
+            "Pi 5 it predicted " + P.fvBasePred + " tokens per second (4-bit, 2.4 GHz, four threads); the Pi 5 " +
+            "measured " + P.fvBaseMeas + ". All " + P.fvMainCells + " clock, thread and baseline predictions were too " +
+            "low, by " + P.fvMainBias + "% on average.";
+        }
+        if (eight()) {
+          return "Before the Pi 5 was measured, the model built on the Pi 4 predicted " + P.fvBasePred + " tokens per " +
+            "second for 4-bit at 2.4 GHz with four threads; the board measured " + P.fvBaseMeas + ". All " +
+            P.fvMainCells + " clock, thread and baseline predictions, 8-bit too, were too low, by " + P.fvMainBias +
+            "% on average.";
+        }
+        return "Before the Pi 5 was measured, the model built on the Pi 4 predicted " + P.fvBasePred + " tokens per " +
+          "second at 2.4 GHz with four threads; the board measured " + P.fvBaseMeas + ". All " + P.fvMainCells +
+          " clock, thread and baseline predictions were too low, by " + P.fvMainBias + "% on average.";
+      }
     },
     {
-      title: "Why the prediction missed",
-      setup: { board: "pi5", quant: "Q4_0", threads: 4, mhz: 1500, sdot: false, dram: false },
+      title: () => "Why the prediction missed",
+      setup: { board: "pi5", threads: 4, mhz: 1500, sdot: false, dram: false },
       sweep: [1600, 1700, 1800, 1900, 2000, 2100, 2200, 2300, 2400].map((mhz) => ({ mhz: mhz })),
       pace: 450,
       // Paper V-D2 (STREAM writes while decode reads; the native build repacks most weight tensors and runs other
-      // kernels), V-D3 (post hoc: nothing refitted, mean error 2.6% over the 56 decode cells) and V-D6 ("two
-      // benchmarks that measured the wrong thing on the A76").
-      text: () =>
-        "Two tests measured the wrong thing: one also writes to memory, while tokens only need reads; the other " +
-        "timed code the Pi 5 mostly does not run. With matching tests chosen after the runs, and nothing else " +
-        "changed, the model is off by " + P.fvPhBothAll + "% on average."
+      // kernels), V-D3 (post hoc: nothing refitted, mean error 2.6% over the 56 decode cells, both formats), V-D6
+      // ("two benchmarks that measured the wrong thing on the A76") and V-D5 (the read rule, fixed before the Pi 4
+      // read-bandwidth benchmark ran, passed with 2.9%; read-only bandwidth is 0.80-1.05x STREAM on the Pi 4, so the
+      // test separates the two rules only weakly; the Pi 4 results were already known, a consistency test).
+      text: () => {
+        if (!onPi5()) {
+          return "On the Pi 5, tests chosen after the runs bring the model to " + P.fvPhBothAll + "% off on average. " +
+            "On this Pi 4 the same memory fix, set in advance, passed (" + P.pfRbMean + "% off), but on speeds " +
+            "already known, and here the two memory tests are close, so it tells them apart only weakly.";
+        }
+        return "Checked after the runs, two tests measured the wrong thing: one also writes to memory, while tokens " +
+          "only need reads; the other timed code the Pi 5 mostly does not run. With matching tests and nothing else " +
+          "changed, the model is off by " + P.fvPhBothAll + "% on average.";
+      }
     }
   ];
 
@@ -1045,31 +1178,53 @@
     }
   }
 
+  // The settings a step starts from: its own, with the weight format the user picked unless the step sets one.
+  function sceneOf(step) {
+    return Object.assign({ sweep: "clock", quant: tour.quant }, step.setup);
+  }
+
   function stopSweep() {
     tour.timers.forEach((timer) => clearTimeout(timer));
     tour.timers = [];
   }
 
-  function leaveTour() {
+  // The user changed a setting: the step stays, its sweep stops, and its text and settings line follow the page.
+  function takeOver() {
     stopSweep();
-    if (!tour.off) {
-      tour.off = true;
-      renderTour();
-    }
+    tour.touched = true;
   }
 
-  // The settings a step runs on, and what it changes: "Pi 4 · 4-bit (Q4_0) · 4 threads · 0.6 → 0.9 GHz".
+  function quantWord(quant) {
+    return quant === "Q8_0" ? "8-bit" : "4-bit";
+  }
+
+  // The settings line. Until the user changes something it shows the step's scene, with what its sweep changes
+  // ("Pi 4 · 4-bit · 4 threads · 0.6 → 0.9 GHz"); after that, the settings on screen.
   function stepSetup(step) {
-    const s = step.setup;
+    if (tour.touched) {
+      const now = [
+        onPi5() ? "Pi 5" : "Pi 4",
+        bitsWord(),
+        state.threads === 1 ? "1 thread" : state.threads + " threads",
+        ghz(activeMhz())
+      ];
+      if (whatifOn() && state.sdot) now.push("faster arithmetic (model)");
+      if (whatifOn() && state.dram) now.push("twice the RAM bandwidth (model)");
+      return now.join(" · ");
+    }
+    const s = sceneOf(step);
     const all = [s].concat(step.sweep || []);
     const threads = all.map((p) => p.threads).filter(Boolean);
     const clocks = all.map((p) => p.mhz).filter((v) => v != null);
+    const quants = all.map((p) => p.quant).filter(Boolean);
     const lo = Math.min.apply(null, threads);
     const hi = Math.max.apply(null, threads);
     const end = threads[threads.length - 1];
     const parts = [
       s.board === "pi5" ? "Pi 5" : "Pi 4",
-      s.quant === "Q8_0" ? "8-bit" : "4-bit",
+      quants.length > 1 && quants[0] !== quants[quants.length - 1]
+        ? quantWord(quants[0]) + " → " + quantWord(quants[quants.length - 1])
+        : quantWord(quants[0]),
       lo === hi
         ? (hi === 1 ? "1 thread" : hi + " threads")
         : lo + " → " + hi + " threads" + (end !== hi ? ", then " + end : ""),
@@ -1080,40 +1235,46 @@
     return parts.join(" · ");
   }
 
+  // Text is written only when it changes, so the live region is not read out again on every frame of a sweep.
+  function setText(id, value) {
+    const node = $(id);
+    if (node.textContent !== value) node.textContent = value;
+  }
+
   function renderTour() {
     const step = STEPS[tour.index];
-    $("tour-count").textContent = "Step " + (tour.index + 1) + " of " + STEPS.length;
-    $("tour-title").textContent = step.title;
-    $("tour-setup").textContent = stepSetup(step);
-    $("walls-step").textContent = "Step " + (tour.index + 1) + " of " + STEPS.length + " \u00b7 " + step.title;
-    $("walls-step").hidden = tour.off;
-    $("tour-text").textContent = step.text();
+    const title = step.title();
+    setText("tour-count", "Step " + (tour.index + 1) + " of " + STEPS.length);
+    setText("tour-title", title);
+    setText("tour-setup", stepSetup(step));
+    setText("walls-step", "Step " + (tour.index + 1) + " of " + STEPS.length + " · " + title);
+    setText("tour-text", step.text());
     const dots = $("tour-dots");
-    dots.replaceChildren();
-    STEPS.forEach((_, i) => {
-      const dot = document.createElement("i");
-      if (i === tour.index) dot.className = "on";
-      dots.appendChild(dot);
+    if (dots.children.length !== STEPS.length) {
+      dots.replaceChildren();
+      STEPS.forEach(() => dots.appendChild(document.createElement("i")));
+    }
+    Array.from(dots.children).forEach((dot, i) => {
+      dot.className = i === tour.index ? "on" : "";
     });
     $("tour-prev").disabled = tour.index === 0;
-    $("tour-next").textContent = tour.index === STEPS.length - 1 ? "Start again" : "Next";
-    $("tour").classList.toggle("off", tour.off);
-    $("tour-off").hidden = !tour.off;
+    setText("tour-next", tour.index === STEPS.length - 1 ? "Start again" : "Next");
   }
 
   function runStep(index) {
     stopSweep();
-    tour.off = false;
+    tour.touched = false;
     tour.index = Math.max(0, Math.min(STEPS.length - 1, index));
     const step = STEPS[tour.index];
-    applySetup(Object.assign({ sweep: "clock" }, step.setup));
+    applySetup(sceneOf(step));
     const sweep = step.sweep || [];
     if (reduceMotion.matches) sweep.forEach(applySetup);
     render();
-    renderTour();
     if (reduceMotion.matches) return;
     sweep.forEach((patch, i) => {
       tour.timers.push(setTimeout(() => {
+        // After the last frame the sweep is over, so nothing is pending any more.
+        if (i === sweep.length - 1) tour.timers = [];
         applySetup(patch);
         render();
       }, (i + 1) * (step.pace || 650)));
@@ -1167,16 +1328,17 @@
       ? "Threads tested at " + (threadClock() / 1000).toFixed(1) + "\u00a0GHz only"
       : onPi5() ? "Pi 5 core clock" : "Pi 4 core clock";
     renderMachine();
+    renderTour();
   }
 
   function bind() {
-    // A control the user sets leaves the tour only if it changes something: pressing the button that is already
-    // on keeps the step and its sweep running.
+    // A control the user sets takes over from the step only if it changes something: pressing the button that is
+    // already on keeps the step's sweep running. The step itself stays, and its text follows the new settings.
     const user = (change) => () => {
       const before = JSON.stringify(state);
       change();
       if (JSON.stringify(state) === before) return;
-      leaveTour();
+      takeOver();
       render();
     };
     document.querySelectorAll("[data-board]").forEach((button) => {
@@ -1189,16 +1351,23 @@
         state.freqIndex = freqs().length - 1;
       }));
     });
+    // The format the user picks stays for the rest of the tour, and it wins over a sweep that would change it
+    // (step 6 goes from 4-bit to 8-bit).
     document.querySelectorAll("[data-quant]").forEach((button) => {
-      button.addEventListener("click", user(() => {
-        state.quant = button.dataset.quant;
-      }));
+      button.addEventListener("click", () => {
+        tour.quant = button.dataset.quant;
+        const pending = tour.timers.length > 0 && (STEPS[tour.index].sweep || []).some((patch) => patch.quant);
+        if (state.quant === tour.quant && !pending) return;
+        state.quant = tour.quant;
+        takeOver();
+        render();
+      });
     });
     document.querySelectorAll("[data-threads]").forEach((button) => {
       button.addEventListener("click", user(() => pickThreads(Number(button.dataset.threads))));
     });
     $("clock").addEventListener("input", (event) => {
-      leaveTour();
+      takeOver();
       state.freqIndex = Number(event.target.value);
       state.threads = 4;
       state.sweep = "clock";
@@ -1221,7 +1390,7 @@
       if (event.target instanceof Element && event.target.matches("input, textarea, select")) return;
       if (event.metaKey || event.ctrlKey || event.altKey) return;
       // Keys only move through the tour, as on a slide deck; a presentation clicker sends PageDown/PageUp or the
-      // arrows. No key changes a setting, so a stray key press cannot leave the tour.
+      // arrows. No key changes a setting.
       const key = event.key;
       if (!anim.inView) return;
       if (key === "PageDown" || key === "ArrowRight" || key === "n" || key === "N") {
