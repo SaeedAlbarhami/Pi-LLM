@@ -409,6 +409,9 @@
 .slide-canvas.title-screen h1::before { content: ""; display: block; width: 56px; height: 3px; border-radius: 2px; background: var(--red); margin-bottom: 34px; }
 .slide-canvas.title-screen .lede { margin-top: 26px; font-size: 26px; max-width: 1240px; }
 .slide-canvas .authors { font-size: 26px; color: var(--ink); font-weight: 600; margin: 0 0 30px; }
+/* the doctor's name on the title slide, on its own line under the students' names */
+.slide-canvas.title-screen .authors:has(+ .supervisor) { margin-bottom: 8px; }
+.slide-canvas .supervisor { font-size: 22px; color: var(--body); margin: 0 0 30px; }
 .slide-canvas.title-screen .colophon { margin-top: 0; }
 .slide-canvas .hint { position: absolute; bottom: 24px; left: 44px; font-family: var(--mono); font-size: 15px; color: var(--faint); margin: 0; }
 .slide-canvas .outline { display: grid; grid-template-columns: repeat(3, 1fr); gap: 34px; flex: 1; min-height: 0; }
