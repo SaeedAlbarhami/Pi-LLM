@@ -967,11 +967,13 @@
     {
       title: () => "One token, one full read",
       setup: { board: "pi4", threads: 4, mhz: 600, sdot: false, dram: false },
-      // Paper III-C: decoding is one pass over all weights per generated token, and each token streams the whole
-      // model from DRAM. True on both boards and in both formats, so the text does not change with the settings.
+      // Paper III-C: decoding is one pass over all weights per generated token; the weights are far larger than any
+      // cache, so each token streams the whole model from DRAM. Table I: 1 MB L2 on the Pi 4, 2 MB L3 on the Pi 5,
+      // so the cache size follows the board on screen.
       text: () =>
         "Large language models write one token at a time. And for every token they write, the weights must travel " +
-        "all the way from the memory to the CPU."
+        "all the way from the memory to the CPU. The " + boardInfo().cache_label + " cache is far too small to hold " +
+        "the weights. So every token reads them all again from memory."
     },
     {
       title: () => "Turn up the clock",
