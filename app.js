@@ -90,6 +90,10 @@
 
   // One to three threads exist only in the thread sweep, at one clock. Four threads were run at every clock, so
   // choosing four when four is already on keeps the clock where it is.
+  function bitsWord() {
+    return state.quant === "Q8_0" ? "8-bit" : "4-bit";
+  }
+
   function pickThreads(n) {
     if (n === 4 && state.threads === 4) return;
     state.threads = n;
@@ -112,7 +116,12 @@
   let tokenText = [];
   let rig = null;
   let current = null;
-  const anim = { phase: 0, flow: 0, last: 0, tokens: 0, gb: 0, next: 0, visible: true, onScreen: true, inView: true, raf: 0 };
+  // The machine starts still and moves only after Run. Any change of setting clears the counters and the tokens,
+  // so they always describe the setting on screen.
+  const anim = {
+    phase: 0, flow: 0, last: 0, tokens: 0, gb: 0, next: 0, visible: true, onScreen: true, inView: true, raf: 0,
+    running: false, key: ""
+  };
 
   function sdotFactor() {
     return Number(SDOT_LABEL.split("x")[1]);
@@ -282,7 +291,8 @@
     }
     rig.ramSpec.textContent = b.ram_gb + " GB · " + b.dram;
     rig.ramWhat.textContent = m.whatif && state.dram ? "×" + dramFactor() + " (model)" : "";
-    const modelWord = onPi5() ? "post hoc model" : "model";
+    // The paper calls the Pi 5 rule chosen after the runs the corrected rule; the page says corrected model.
+    const modelWord = onPi5() ? "corrected model" : "model";
     rig.miniTitle.textContent = "Time for one token (" + modelWord + ")";
     rig.coreNote.textContent = "Busy and waiting: " + modelWord;
     rig.ramFoot.textContent = "Weights: " + m.size.toFixed(2) + " GB, loaded once";
@@ -327,7 +337,7 @@
     // The most the RAM can send is the model's ceiling (eta x bandwidth). Measured flow can reach it or pass it by a
     // point or two, within the model's error, so from 99.5% on the page says "as much as" rather than 100% or 101%.
     rig.busUse.textContent = (m.share >= 0.995 ? "As much as the RAM can send" :
-      Math.round(m.share * 100) + "% of the most the RAM can send") + " (" + (onPi5() ? "post hoc" : "model") + ")";
+      Math.round(m.share * 100) + "% of the most the RAM can send") + " (model)";
     if (m.bound === "memory") {
       rig.busNote.textContent = "The RAM is the bottleneck:";
       rig.busNote2.textContent = "the cores wait for weights.";
@@ -366,7 +376,7 @@
   // Paper III-A and V-B3 (Pi 4: one memory channel shared by the cores; STREAM falls with more threads) and V-D2
   // (Pi 5 read-only bandwidth also falls from one to four threads).
   function barsInWords(m) {
-    let text = (onPi5() ? "In the post hoc model" : "In the model") + ", one token needs " + ms(m.tc) +
+    let text = (onPi5() ? "In the corrected model" : "In the model") + ", one token needs " + ms(m.tc) +
       " of arithmetic from the cores and " + ms(m.tm) + " for the RAM to send all " + m.size.toFixed(2) +
       " GB of weights. The two mostly overlap, so the longer bar, here " +
       (m.bound === "compute" ? "the cores" : "the RAM") + ", decides the speed. Adding the " +
@@ -406,7 +416,7 @@
 
     // The RAM grid stays still: the weights are loaded once and stay there. Reading them for every token is shown by
     // the packets in the pipe. Each core's playhead crosses its busy and waiting shares once per token.
-    const scan = !still && current.rate <= FAST;
+    const scan = !still && anim.running && current.rate <= FAST;
     rig.cores.forEach((core, i) => {
       const show = scan && i < state.threads;
       core.head.setAttribute("visibility", show ? "visible" : "hidden");
@@ -445,9 +455,28 @@
     $("c-gb").textContent = anim.gb.toFixed(1) + " GB";
   }
 
+  function resetOutput() {
+    anim.tokens = 0;
+    anim.gb = 0;
+    anim.next = 0;
+    anim.phase = 0;
+    $("ticker").replaceChildren();
+    renderCounters();
+  }
+
+  function setRunning(on) {
+    anim.running = on;
+    const button = $("c-run");
+    button.textContent = on ? "Pause" : "Run";
+    button.setAttribute("aria-pressed", on ? "true" : "false");
+    $("output").classList.toggle("idle", !on);
+    if (on) startMotion();
+    else drawMotion();
+  }
+
   function frame(now) {
     anim.raf = 0;
-    if (!current || !anim.visible) {
+    if (!current || !anim.visible || !anim.running) {
       anim.last = 0;
       return;
     }
@@ -467,7 +496,7 @@
   }
 
   function startMotion() {
-    if (!anim.raf && anim.visible) anim.raf = requestAnimationFrame(frame);
+    if (!anim.raf && anim.visible && anim.running) anim.raf = requestAnimationFrame(frame);
   }
 
   function ms(seconds) {
@@ -546,18 +575,18 @@
   function renderFormula(m) {
     const p = data.meta.model_params;
     const bandwidth = onPi5()
-      ? "the read-only benchmark (post hoc)"
-      : "STREAM Triad" + (m.whatif && state.dram ? " × " + dramFactor() + " (model)" : "");
+      ? "a memory test that only reads (corrected model)"
+      : "a memory speed test, STREAM Triad" + (m.whatif && state.dram ? ", × " + dramFactor() + " (model)" : "");
     // Eq. 1 of the paper, with its names for the parameters (Section IV-C).
     $("w-formula").textContent =
-      "CPU wall = ε × kernel rate × clock × threads × e(threads) ÷ weights = " + tok(m.compute) + " tokens/s. " +
-      "ε = " + p.epsilon.toFixed(2) + " is the compute efficiency; the kernel rate and e(threads), its scaling with " +
-      "threads, come from the cache-resident benchmark" +
-      (onPi5() ? " (the kernels the build runs, post hoc)" : "") +
-      (m.whatif && state.sdot ? ", × " + sdotFactor().toFixed(2) + " (model)" : "") + ". " +
+      "CPU wall = ε × arithmetic rate × clock × threads × e(threads) ÷ weights = " + tok(m.compute) + " tokens/s. " +
+      "The arithmetic rate per core and e(threads), how it grows with threads, come from a test that keeps the " +
+      "weights in the cache" + (onPi5() ? ", timing the code the software really runs on the Pi 5 (corrected model)" : "") +
+      (m.whatif && state.sdot ? ", × " + sdotFactor().toFixed(2) + " (model)" : "") + "; ε = " + p.epsilon.toFixed(2) +
+      " is the compute efficiency. " +
       "Memory wall = η × bandwidth ÷ weights = " + p.eta.toFixed(2) + " × " + (m.capacity / p.eta).toFixed(2) + " GB/s ÷ " +
-      m.size.toFixed(2) + " GB = " + tok(m.memory) + " tokens/s. η is the share of the bandwidth decode reaches; the " +
-      "bandwidth comes from " + bandwidth + ". " +
+      m.size.toFixed(2) + " GB = " + tok(m.memory) + " tokens/s. The bandwidth comes from " + bandwidth + "; η is the " +
+      "share of it that writing tokens reaches. " +
       "Speed = 1 ÷ (longer time + " + Math.round((1 - p.omega) * 100) + "% of the shorter) = " + tok(1 / m.total) +
       " tokens/s in the model" + (m.whatif ? "" : "; measured " + tok(m.rate)) + ". The two times overlap by ω = " +
       p.omega.toFixed(2) + ", so " + Math.round((1 - p.omega) * 100) + "% of the shorter one is added.";
@@ -619,13 +648,13 @@
       : [{ from: fMin, to: knee, cpu: pts[0].cpuLow }, { from: knee, to: fMax, cpu: !pts[0].cpuLow }];
     // The paper states the bound for the Pi 4 at four threads (Q4_0 either side of the knee, Q8_0 throughout); any
     // other zone is the model's reading, and the label says so.
-    const zoneSource = onPi5() ? " (post hoc model)" : m.whatif || t !== 4 ? " (model)" : "";
+    const zoneSource = onPi5() ? " (corrected model)" : m.whatif || t !== 4 ? " (model)" : "";
     zones.forEach((zone) => {
       const x0 = xOf(zone.from);
       const x1 = xOf(zone.to);
       const cls = zone.cpu ? "compute" : "memory";
       el("rect", { x: x0, y: pad.t, width: x1 - x0, height: plotB - pad.t, class: "wall-zone " + cls }, svg);
-      const text = (zone.cpu ? "CPU-bound" : "Memory-bound") + (knee == null ? " at every clock" : "") + zoneSource;
+      const text = (zone.cpu ? "CPU bottleneck" : "RAM bottleneck") + (knee == null ? " at every clock" : "") + zoneSource;
       if (x1 - x0 > text.length * 9 + 10) label(svg, (x0 + x1) / 2, pad.t - 12, "wall-zone-label " + cls, text, "middle");
     });
 
@@ -752,7 +781,7 @@
     const tags = [
       { y: last.c > yMax ? pad.t + 4 : yOf(last.c), text: last.c > yMax ? "CPU wall ↑ (above)" : "CPU wall", cls: "compute" },
       { y: last.mem > yMax ? pad.t + 4 : yOf(last.mem), text: last.mem > yMax ? "Memory wall ↑ (above)" : "Memory wall", cls: "memory" },
-      { y: yOf(last.speed), text: m.whatif ? "Model only" : onPi5() ? "Model (post hoc)" : "Model", cls: "model" },
+      { y: yOf(last.speed), text: m.whatif ? "Model only" : onPi5() ? "Corrected model" : "Model", cls: "model" },
       { y: yOf(measured[measured.length - 1].v), text: t === 4 ? (m.whatif ? "Measured today" : "Measured") : "Measured, " + ghz(threadClock()), cls: "ink" }
     ].sort((a, b) => a.y - b.y);
     let prev = -Infinity;
@@ -763,23 +792,23 @@
     });
 
     const roofTag = $("roof-tag");
-    roofTag.textContent = m.whatif ? "modelled" : onPi5() ? "measured + post hoc" : "measured + modelled";
+    roofTag.textContent = m.whatif ? "modelled" : onPi5() ? "measured + corrected model" : "measured + modelled";
     roofTag.className = "tag " + (m.whatif ? "tag-model" : onPi5() ? "post" : "");
     const threadWord = t === 1 ? "one thread" : t + " threads";
-    let summary = (state.quant === "Q8_0" ? "8-bit (Q8_0)" : "4-bit (Q4_0)") + ", " + threadWord + ". Copper: the CPU " +
+    let summary = (state.quant === "Q8_0" ? "8-bit" : "4-bit") + ", " + threadWord + ". Copper: the CPU " +
       "wall, how fast the cores could go; it rises with the clock and with each thread. Teal: the memory wall, how fast " +
-      "the RAM can deliver the weights. Decode runs into the lower wall (thick line); the model's speed (dashed) stays " +
-      "just under it, and the dots are measured medians" + (t === 4 ? "" : ", here only at " + ghz(threadClock())) + ". ";
+      "the RAM can deliver the weights. The speed runs into the lower wall (thick line); the model's speed (dashed) " +
+      "stays just under it, and the dots are measured speeds" + (t === 4 ? "" : ", here only at " + ghz(threadClock())) + ". ";
     if (paperKnee) {
-      summary += "The walls cross at " + (knee / 1000).toFixed(2) + " GHz: below it decode is compute-bound, " +
-        "above it memory-bound.";
+      summary += "The walls cross at " + (knee / 1000).toFixed(2) + " GHz: below it the CPU is the bottleneck, " +
+        "above it the RAM.";
     } else if (knee != null) {
       summary += "In the model the walls cross within the clocks shown: below the crossing the cores are the slower " +
         "part, above it the RAM.";
     } else {
       summary += "The walls do not cross between " + (fMin / 1000).toFixed(1) + " and " + ghz(fMax) + ": " +
         (pts[0].cpuLow
-          ? "the CPU wall is the lower one at every clock shown, and each clock step speeds decode up."
+          ? "the CPU wall is the lower one at every clock shown, and each clock step speeds tokens up."
           : "the memory wall is the lower one at every clock shown, and a faster clock helps only as much as the RAM " +
             "speeds up with it.");
     }
@@ -787,11 +816,11 @@
     // Paper, Section V-D3: the post hoc model takes read-only bandwidth and the kernels the native build runs as the
     // two ceilings. The final PDF says nothing about the 1.9 -> 2.0 GHz step, so the page does not either.
     if (onPi5()) {
-      summary += " On the Pi 5 the walls use the post hoc rule, chosen after the runs: read-only bandwidth and the " +
-        "kernels llama.cpp runs there.";
+      summary += " On the Pi 5 the walls use the corrected model, chosen after the runs: a memory test that only " +
+        "reads, and the arithmetic code the software really runs there.";
       if (predicted != null) {
         summary += " The red cross is the prediction written before the runs: " + P.fvBasePred + " tokens per second " +
-          "at 2.4 GHz, against " + P.fvBaseMeas + " measured in the baseline.";
+          "at 2.4 GHz, against " + P.fvBaseMeas + " measured in the baseline run.";
       }
     }
     $("roof-summary").textContent = summary;
@@ -800,6 +829,11 @@
   function renderMachine() {
     const m = machine();
     current = m;
+    const settings = [state.board, state.quant, state.threads, m.mhz, state.sdot, state.dram].join("|");
+    if (settings !== anim.key) {
+      anim.key = settings;
+      resetOutput();
+    }
     const b = boardInfo();
     $("hero-kicker").textContent = "The machine · " + b.name + " · " + data.meta.model_name + " · " + data.meta.runtime;
     const lamp = $("lamp");
@@ -810,7 +844,7 @@
     // Plain words on the badge (the walls chart names the bounds compute-bound and memory-bound); short enough for
     // one line at every width.
     lamp.textContent = (m.bound === "compute" ? "CPU" : "RAM") + " is the bottleneck" +
-      (onPi5() ? " · post hoc model" : paperBound ? "" : " · model");
+      (onPi5() ? " · corrected model" : paperBound ? "" : " · model");
     $("rate").textContent = tok(m.rate);
     $("rate").classList.toggle("modelled", m.whatif);
     const tag = $("rate-tag");
@@ -818,11 +852,10 @@
     tag.className = "tag" + (m.whatif ? " tag-model" : "");
     const threadWord = state.threads === 1 ? " thread · " : " threads · ";
     $("cell-meta").textContent = m.whatif
-      ? "Model only, not measured · " + state.quant + " · " + state.threads + threadWord + ghz(m.mhz) +
+      ? "Model only, not measured · " + bitsWord() + " · " + state.threads + threadWord + ghz(m.mhz) +
         " · measured today: " + tok(m.cell.median) + " tok/s"
-      : data.meta.model_name + " · " + state.quant + " · " + state.threads + threadWord + ghz(m.mhz) +
-        " · median of " + m.cell.n + " valid runs in the " + (state.sweep === "clock" ? "clock" : "thread") +
-        " sweep · " + m.streamed.toFixed(2) + " GB/s of weights";
+      : data.meta.model_name + " · " + bitsWord() + " · " + state.threads + threadWord + ghz(m.mhz) +
+        " · median of " + m.cell.n + " runs · " + m.streamed.toFixed(2) + " GB/s of weights";
     if (!rig) buildRig();
     updateRig(m);
     drawMotion();
@@ -848,9 +881,10 @@
     $("rig-summary").textContent =
       "RAM holds " + m.size.toFixed(2) + " GB of weights in " + b.ram_gb + " GB. Weights stream to the cores at " +
       m.streamed.toFixed(2) + " GB/s, " + (m.share >= 0.995 ? "as much as" : Math.round(m.share * 100) + "% of the most") +
-      " the RAM can send in the " + (onPi5() ? "post hoc model" : "model") + " (" + m.capacity.toFixed(2) + " GB/s). " +
-      state.threads + " of 4 cores work; in the model each is busy " + Math.round(m.busy * 100) + "% of every token. " + tok(m.rate) + " tokens per second, " + m.bound + "-bound" +
-      (paperBound ? "." : " in the " + (onPi5() ? "post hoc model." : "model."));
+      " the RAM can send in the " + (onPi5() ? "corrected model" : "model") + " (" + m.capacity.toFixed(2) + " GB/s). " +
+      state.threads + " of 4 cores work; in the model each is busy " + Math.round(m.busy * 100) + "% of every token. " +
+      tok(m.rate) + " tokens per second; the " + (m.bound === "compute" ? "CPU" : "RAM") + " is the bottleneck" +
+      (paperBound ? "." : " in the " + (onPi5() ? "corrected model." : "model."));
     startMotion();
   }
 
@@ -884,8 +918,8 @@
       // per token) and Table I (1 MB L2).
       text: () =>
         "An LLM writes its answer one token at a time. For every token the Pi reads all " +
-        data.meta.weight_gb.Q4_0.toFixed(2) + " GB of weights from RAM: the " + data.meta.boards.pi4.cache_label +
-        " cache is far too small to keep them. The board's counters confirm it."
+        data.meta.weight_gb.Q4_0.toFixed(2) + " GB of weights from RAM; the " + data.meta.boards.pi4.cache_label +
+        " cache is far too small to keep them. This is measured, not assumed: the chip's own counters show it."
     },
     {
       title: "Turn up the clock",
@@ -896,7 +930,7 @@
         const a = pi4Cell("Q4_0", 600);
         const b = pi4Cell("Q4_0", 900);
         return "From 0.6 to 0.9 GHz, " + gainPct(600, 900).toFixed(0) + "% more clock gives " +
-          gainPct(a.median, b.median).toFixed(0) + "% more tokens. The cores are the slower part: decode is on the " +
+          gainPct(a.median, b.median).toFixed(0) + "% more tokens. The cores are the slower part: the speed is on the " +
           "CPU wall.";
       }
     },
@@ -918,7 +952,7 @@
         const a = pi4Cell("Q4_0", 1200);
         const b = pi4Cell("Q4_0", 1800);
         return "From 1.2 to 1.8 GHz, " + gainPct(1200, 1800).toFixed(0) + "% more clock buys only " +
-          gainPct(a.median, b.median).toFixed(1) + "% more tokens. Decode has hit the memory wall: the cores wait " +
+          gainPct(a.median, b.median).toFixed(1) + "% more tokens. The speed has hit the memory wall: the cores wait " +
           "for the weights.";
       }
     },
@@ -936,7 +970,7 @@
           .reduce((a, b) => (b.median > a.median ? b : a));
         const four = pi4Threads("Q4_0", 4);
         return "More threads put more cores to work, but they share one memory channel, which delivers less as they " +
-          "compete (STREAM: " + triad(1800, 1).toFixed(2) + " GB/s with one thread, " + triad(1800, 4).toFixed(2) +
+          "compete (a memory speed test: " + triad(1800, 1).toFixed(2) + " GB/s with one thread, " + triad(1800, 4).toFixed(2) +
           " with four). " + ["One", "Two", "Three", "Four"][best.threads - 1] + " threads are fastest, " +
           gainPct(four.median, best.median).toFixed(0) +
           "% faster than four.";
@@ -953,12 +987,12 @@
         "the bytes read. With 8-bit the RAM is the bottleneck at every clock."
     },
     {
-      title: "A faster CPU kernel barely helps",
+      title: "Faster arithmetic barely helps",
       setup: { board: "pi4", quant: "Q4_0", threads: 4, mhz: 1800, sdot: true, dram: false },
       // Paper III-A (no SDOT on the A72) and V-C3 (1.64x faster int8 kernel adds 3%).
       text: () =>
-        "The Pi 4's cores lack SDOT, an instruction for 8-bit dot products. In the model, a " +
-        sdotFactor().toFixed(2) + "× faster kernel adds only " + P.pfSdotGain + "% at 1.8 GHz: decode is on the " +
+        "The Pi 4's cores lack a special instruction for 8-bit arithmetic that the Pi 5 has. In the model, making " +
+        "the arithmetic " + sdotFactor().toFixed(2) + "× faster adds only " + P.pfSdotGain + "% at 1.8 GHz: the speed is on the " +
         "memory wall, not the CPU wall."
     },
     {
@@ -970,7 +1004,7 @@
       // above a new instruction).
       text: () =>
         "In the model, twice the RAM bandwidth adds " + P.pfDramGain + "% at 1.8 GHz, against " + P.pfSdotGain +
-        "% for the faster kernel. The model ranks memory bandwidth far above a new instruction."
+        "% for faster arithmetic. The model ranks faster RAM far above a new instruction."
     },
     {
       title: "The Pi 5 beat the prediction",
@@ -979,9 +1013,9 @@
       // low, 39.4% on average). The readout shows the clock-sweep median, a point of Fig. 7 the paper does not print,
       // so the text quotes only the baseline value the paper prints.
       text: () =>
-        "Before the decode runs, the Pi 4 model predicted " + P.fvBasePred + " tokens per second for the Pi 5 " +
-        "at 2.4 GHz. The board measured " + P.fvBaseMeas + " in its baseline run. All " +
-        P.fvMainCells + " clock, thread and baseline predictions were too low, by " + P.fvMainBias + "% on average."
+        "Before the Pi 5's speed was measured, the Pi 4 model predicted " + P.fvBasePred + " tokens per second at " +
+        "2.4 GHz. The board measured " + P.fvBaseMeas + " in its baseline run. All " + P.fvMainCells +
+        " predictions across clocks, threads and the baseline were too low, by " + P.fvMainBias + "% on average."
     },
     {
       title: "Why the prediction missed",
@@ -992,9 +1026,9 @@
       // kernels), V-D3 (post hoc: nothing refitted, mean error 2.6% over the 56 decode cells) and V-D6 ("two
       // benchmarks that measured the wrong thing on the A76").
       text: () =>
-        "Two benchmarks measured the wrong thing: STREAM also writes, but decode only reads, and the " +
-        "kernel test timed code llama.cpp mostly does not run here. With matching benchmarks and nothing refitted, " +
-        "the model is off by " + P.fvPhBothAll + "% on average (post hoc)."
+        "Two tests measured the wrong thing: one also writes to memory, while tokens only need reads; the other " +
+        "timed code the Pi 5 mostly does not run. With matching tests chosen after the runs, and nothing else " +
+        "changed, the model is off by " + P.fvPhBothAll + "% on average."
     }
   ];
 
@@ -1035,13 +1069,13 @@
     const end = threads[threads.length - 1];
     const parts = [
       s.board === "pi5" ? "Pi 5" : "Pi 4",
-      s.quant === "Q8_0" ? "8-bit (Q8_0)" : "4-bit (Q4_0)",
+      s.quant === "Q8_0" ? "8-bit" : "4-bit",
       lo === hi
         ? (hi === 1 ? "1 thread" : hi + " threads")
         : lo + " → " + hi + " threads" + (end !== hi ? ", then " + end : ""),
       clocks.length > 1 ? (clocks[0] / 1000).toFixed(1) + " → " + ghz(clocks[clocks.length - 1]) : ghz(clocks[0])
     ];
-    if (s.sdot) parts.push("faster kernel (model)");
+    if (s.sdot) parts.push("faster arithmetic (model)");
     if (s.dram) parts.push("twice the RAM bandwidth (model)");
     return parts.join(" · ");
   }
@@ -1178,14 +1212,8 @@
       state.dram = !state.dram;
       if (state.dram) state.sdot = false;
     }));
-    $("c-reset").addEventListener("click", () => {
-      anim.tokens = 0;
-      anim.gb = 0;
-      anim.next = 0;
-      anim.phase = 0;
-      $("ticker").replaceChildren();
-      renderCounters();
-    });
+    $("c-reset").addEventListener("click", resetOutput);
+    $("c-run").addEventListener("click", () => setRunning(!anim.running));
     $("tour-next").addEventListener("click", nextStep);
     $("tour-prev").addEventListener("click", prevStep);
     $("tour-replay").addEventListener("click", () => runStep(tour.index));

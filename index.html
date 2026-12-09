@@ -62,7 +62,7 @@
           <article class="tour" id="tour" aria-live="polite">
             <p class="tour-count"><span id="tour-count">Step 1 of 10</span><span class="tour-dots" id="tour-dots" aria-hidden="true"></span></p>
             <h2 id="tour-title">One token, one full read</h2>
-            <p class="tour-setup" id="tour-setup">Pi 4 · 4-bit (Q4_0) · 4 threads · 0.6 GHz</p>
+            <p class="tour-setup" id="tour-setup">Pi 4 · 4-bit · 4 threads · 0.6 GHz</p>
             <p id="tour-text"></p>
             <p class="tour-off" id="tour-off" hidden>You changed a setting, so this step's text is dimmed. Replay brings the step back.</p>
             <div class="tour-nav">
@@ -84,18 +84,18 @@
           <p class="fine rotate-hint">Turn the phone sideways, or swipe, to see the whole machine.</p>
           <p class="sr-only" id="rig-summary"></p>
           <p class="fine rig-read" id="rig-read"></p>
-          <div class="output">
+          <div class="output idle" id="output">
             <div class="ticker" id="ticker" aria-hidden="true"></div>
             <dl class="counters">
               <div><dt>Tokens written</dt><dd id="c-tokens">0</dd></div>
               <div><dt>Weights read</dt><dd id="c-gb">0.0 GB</dd></div>
-              <div><button type="button" id="c-reset" class="mini">Reset</button></div>
+              <div class="output-buttons"><button type="button" id="c-run" class="mini run" aria-pressed="false">Run</button><button type="button" id="c-reset" class="mini">Reset</button></div>
             </dl>
           </div>
           <p class="fine" id="ticker-note"></p>
           <div class="levers" role="group" aria-label="What if the hardware changed">
             <span class="levers-label">What if <span class="tag tag-model">modelled</span></span>
-            <button type="button" id="m-sdot" aria-pressed="false">Faster CPU kernel ×<span id="m-sdot-x"></span></button>
+            <button type="button" id="m-sdot" aria-pressed="false">Faster arithmetic ×<span id="m-sdot-x"></span></button>
             <button type="button" id="m-dram" aria-pressed="false">Twice the RAM bandwidth</button>
             <span class="fine" id="levers-note"></span>
           </div>

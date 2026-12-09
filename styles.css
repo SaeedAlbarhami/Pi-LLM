@@ -315,6 +315,12 @@ h3 { font-size: 1.7rem; margin: 0 0 0.4rem; }
 .counters dt { color: var(--muted); font-size: 0.7rem; letter-spacing: 0.08em; text-transform: uppercase; }
 .counters dd { margin: 0; font-size: 1.08rem; font-weight: 500; font-variant-numeric: tabular-nums; }
 .mini { padding: 0.25rem 0.7rem; font-size: 0.8rem; }
+.output-buttons { display: flex; gap: 0.4rem; }
+.mini.run { min-width: 4.6rem; background: var(--ink); border-color: var(--ink); color: var(--bg-raise); font-weight: 500; }
+.mini.run[aria-pressed="true"] { background: var(--bg-raise); color: var(--ink); border-color: var(--line); }
+/* Still until Run: the empty token line says how to start. */
+.output.idle .ticker { justify-content: flex-start; -webkit-mask-image: none; mask-image: none; }
+.output.idle .ticker:empty::before { content: "Press Run to start writing tokens."; color: var(--muted); font-size: 0.92rem; }
 #ticker-note { margin: 0.35rem 0 0; font-size: 0.8rem; }
 .levers { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-top: 0.65rem; }
 .levers-label { color: var(--muted); font-size: 0.85rem; }
@@ -352,8 +358,9 @@ h3 { font-size: 1.7rem; margin: 0 0 0.4rem; }
 .roof-tag.memory { fill: var(--memory); }
 .roof-tag.model, .roof-tag.ink { fill: var(--ink); }
 
-@media (min-width: 1101px) and (max-width: 1279px) {
+@media (min-width: 1101px) and (max-width: 1300px) {
   #tour-text { min-height: 10.5em; }
+  .lamp { letter-spacing: 0.02em; }
 }
 @media (max-width: 1100px) {
   .stage { grid-template-columns: 1fr; }

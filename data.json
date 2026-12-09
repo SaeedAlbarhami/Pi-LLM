@@ -74,7 +74,7 @@
     "dram": "LPDDR4-3200",
     "ram_gb": 8,
     "cache": "1 MB L2, shared",
-    "cache_label": "1 MB L2"
+    "cache_label": "1 MB"
    },
    "pi5": {
     "name": "Raspberry Pi 5",
@@ -82,7 +82,7 @@
     "dram": "LPDDR4X-4267",
     "ram_gb": 8,
     "cache": "512 KB L2 per core, 2 MB L3",
-    "cache_label": "2 MB L3"
+    "cache_label": "2 MB"
    }
   }
  },
