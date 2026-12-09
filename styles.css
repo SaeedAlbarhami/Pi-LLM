@@ -100,8 +100,8 @@ a:hover { color: var(--ink); }
   font-size: 1.15rem;
 }
 .authors { margin: 0; color: var(--muted); font-size: 0.82rem; }
-.jumps { margin-left: auto; display: flex; gap: 0.9rem; font-size: 0.82rem; }
-.jumps a { color: var(--muted); text-decoration: none; }
+.jumps { margin-left: auto; display: flex; flex-wrap: wrap; gap: 0.2rem 0.9rem; font-size: 0.82rem; }
+.jumps a { color: var(--muted); text-decoration: none; white-space: nowrap; }
 .jumps a:hover { color: var(--ink); }
 
 .dock {
@@ -119,6 +119,23 @@ a:hover { color: var(--ink); }
   border-radius: 14px;
   backdrop-filter: blur(10px);
 }
+/* A short note under the dock when one control moves another (the two sweeps were run at different settings). */
+.dock-note {
+  position: absolute;
+  top: calc(100% + 0.45rem);
+  right: 0.8rem;
+  max-width: min(36rem, calc(100% - 1.6rem));
+  margin: 0;
+  padding: 0.45rem 0.8rem;
+  border-radius: 10px;
+  background: var(--ink);
+  color: var(--bg-raise);
+  font-size: 0.86rem;
+  line-height: 1.35;
+  box-shadow: var(--shadow);
+  pointer-events: none;
+}
+.dock-note:empty { display: none; }
 .dock-group { display: flex; align-items: center; gap: 0.45rem; }
 .dock-label { font-size: 0.85rem; color: var(--muted); }
 .seg { display: flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
@@ -373,7 +390,7 @@ h3 { font-size: 1.7rem; margin: 0 0 0.4rem; }
   .rig-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
   #rig { min-width: 660px; }
   .rotate-hint { display: block; }
-  .dock { position: static; }
+  .dock { position: relative; }
   input[type="range"] { min-width: 80px; }
   .clock strong { min-width: 4.2rem; }
   #clock-label { width: 7.5em; }

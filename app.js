@@ -92,8 +92,27 @@
 
   function pickThreads(n) {
     if (n === 4 && state.threads === 4) return;
+    const clockBefore = activeMhz();
     state.threads = n;
     snapThreads();
+    if (n !== 4 && clockBefore !== threadClock()) {
+      dockNote("Clock set to " + ghz(threadClock()) + ": the thread sweep was run at " + ghz(threadClock()) +
+        " only, and the clock sweep with four threads.");
+    }
+  }
+
+  // The clock sweep was run with four threads and the thread sweep at one clock, so moving one control can move the
+  // other. A note under the dock says so for a few seconds, so the change never goes unnoticed.
+  let noteTimer = 0;
+  function dockNote(text) {
+    clearTimeout(noteTimer);
+    $("dock-note").textContent = text.replace(/ GHz/g, "\u00a0GHz");
+    noteTimer = setTimeout(clearDockNote, 7000);
+  }
+
+  function clearDockNote() {
+    clearTimeout(noteTimer);
+    $("dock-note").textContent = "";
   }
 
   function ns(tag) {
@@ -1263,6 +1282,7 @@
 
   function runStep(index) {
     stopSweep();
+    clearDockNote();
     tour.touched = false;
     tour.index = Math.max(0, Math.min(STEPS.length - 1, index));
     const step = STEPS[tour.index];
@@ -1346,6 +1366,7 @@
         if (state.board === button.dataset.board) return;
         // A new board opens at its top clock, where the paper compares the two boards (four threads).
         state.board = button.dataset.board;
+        clearDockNote();
         state.threads = 4;
         state.sweep = "clock";
         state.freqIndex = freqs().length - 1;
@@ -1368,6 +1389,10 @@
     });
     $("clock").addEventListener("input", (event) => {
       takeOver();
+      if (state.threads !== 4) {
+        dockNote("Threads set to 4: the clock sweep was run with four threads, and the thread sweep at " +
+          ghz(threadClock()) + " only.");
+      }
       state.freqIndex = Number(event.target.value);
       state.threads = 4;
       state.sweep = "clock";
