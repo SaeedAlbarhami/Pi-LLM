@@ -112,7 +112,7 @@ a:hover { color: var(--ink); }
   flex-wrap: wrap;
   gap: 0.7rem 1rem;
   align-items: center;
-  margin: 0.4rem 4vw 0;
+  margin: 0.4rem 0 0;
   padding: 0.65rem 0.8rem;
   background: rgba(246, 241, 231, 0.92);
   border: 1px solid var(--line);
@@ -440,3 +440,122 @@ h3 { font-size: 1.7rem; margin: 0 0 0.4rem; }
 .roof-predicted-label { font: 600 13px var(--sans); fill: var(--miss); paint-order: stroke; stroke: var(--bg-raise); stroke-width: 4px; stroke-linejoin: round; }
 .wall-callout.compute { fill: var(--compute); }
 .wall-callout.memory { fill: var(--memory); }
+
+/* After the machine: three sections from the paper. On a desktop each one fills the screen, like a slide, and the
+   clicker keys step from one to the next (app.js). The dock is not sticky here: it lives in .instrument. */
+.chapter {
+  scroll-margin-top: 0.6rem;
+  padding: 1.2rem 0 1.2rem;
+  border-top: 1px solid var(--line);
+}
+.chapter h2 { font-size: clamp(1.9rem, 3.2vw, 2.9rem); line-height: 1.05; margin: 0 0 0.6rem; }
+.chapter-lede { max-width: 118ch; margin: 0 0 1rem; font-size: 1.04rem; }
+.evidence { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; align-items: stretch; }
+.evidence.wide-first { grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); }
+.fig-card {
+  margin: 0;
+  background: var(--bg-raise);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 0.85rem 1rem 0.75rem;
+  box-shadow: var(--shadow);
+  min-width: 0;
+}
+.fig-card .card-title { margin: 0 0 0.45rem; }
+.fig-card p { margin: 0 0 0.6rem; font-size: 0.97rem; }
+/* The paper's figures, cut from the PDF: white like the page they came from, and sized to the screen's height so a
+   section fits on one screen from about 800 px tall. */
+.fig-card img {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: clamp(220px, calc(100vh - 560px), 50vh);
+  margin: 0.2rem auto 0;
+  background: #fff;
+  border-radius: 8px;
+}
+.fig-card figcaption { margin: 0.45rem 0 0; font-size: 0.82rem; line-height: 1.4; }
+.verdict {
+  margin: 1rem 0 0;
+  padding: 0.6rem 0.9rem;
+  border-left: 3px solid var(--compute);
+  background: rgba(255, 253, 248, 0.7);
+  border-radius: 0 10px 10px 0;
+}
+.verdict .tag, .fig-card p > .tag:first-child { margin: 0 0.35rem 0 0; }
+.chapter-note { margin: 0.8rem 0 0; }
+.summary-grid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 1rem; align-items: stretch; }
+.summary-side { display: flex; flex-direction: column; gap: 1rem; }
+.answers { margin: 0; padding: 0; list-style: none; counter-reset: answer; }
+.answers li { counter-increment: answer; position: relative; padding: 0 0 0 2.3rem; margin: 0 0 0.85rem; font-size: 0.98rem; }
+.answers li:last-child { margin-bottom: 0.2rem; }
+.answers li::before {
+  content: counter(answer);
+  position: absolute;
+  left: 0;
+  top: -0.1rem;
+  width: 1.6rem;
+  height: 1.6rem;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  display: grid;
+  place-items: center;
+  font: 600 0.95rem var(--display);
+}
+.answers strong { display: block; font-weight: 600; }
+.limits { margin: 0; padding-left: 1.1rem; font-size: 0.95rem; }
+.limits li { margin: 0 0 0.45rem; }
+.limits li:last-child { margin-bottom: 0.1rem; }
+.lesson {
+  margin: 1.1rem 0 0;
+  font-family: var(--display);
+  font-size: clamp(1.25rem, 1.9vw, 1.6rem);
+  line-height: 1.25;
+  max-width: 62ch;
+}
+.lesson span {
+  display: block;
+  margin-bottom: 0.25rem;
+  font: 600 0.72rem var(--sans);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--memory);
+}
+.source-line { margin: 1rem 0 0; }
+@media (min-width: 1101px) {
+  .chapter { min-height: 100vh; }
+}
+@media (max-width: 1100px) {
+  .evidence, .evidence.wide-first, .summary-grid { grid-template-columns: 1fr; }
+  .fig-card img { max-height: none; }
+}
+/* Short or narrow desktop screens (a 1366×768 or 1280×720 projector): slightly smaller type keeps each section on one
+   screen. */
+@media (min-width: 1101px) and (max-height: 800px), (min-width: 1101px) and (max-width: 1250px) {
+  .chapter { padding-top: 0.9rem; }
+  .chapter h2 { font-size: 2.1rem; margin-bottom: 0.45rem; }
+  .chapter .kicker { margin-bottom: 0.4rem; }
+  .chapter-lede { font-size: 0.95rem; margin-bottom: 0.8rem; }
+  .fig-card { padding: 0.7rem 0.85rem 0.6rem; }
+  .fig-card p, .answers li, .limits { font-size: 0.9rem; }
+  .answers li { margin-bottom: 0.6rem; }
+  .fig-card figcaption { font-size: 0.78rem; }
+  .fig-card img { max-height: clamp(210px, calc(100vh - 510px), 50vh); }
+  .verdict { margin-top: 0.7rem; padding: 0.45rem 0.8rem; font-size: 0.92rem; }
+  .summary-grid, .summary-side, .evidence { gap: 0.8rem; }
+  .lesson { margin-top: 0.8rem; font-size: 1.25rem; }
+  .source-line { margin-top: 0.6rem; }
+}
+/* 720-pixel-tall screens (a 1280×720 projector): smaller still. */
+@media (min-width: 1101px) and (max-height: 740px) {
+  .chapter { padding-top: 0.7rem; padding-bottom: 0.6rem; }
+  .chapter h2 { font-size: 1.85rem; }
+  .chapter-lede { font-size: 0.9rem; line-height: 1.4; }
+  .fig-card p, .answers li, .limits { font-size: 0.85rem; line-height: 1.42; }
+  .answers li { margin-bottom: 0.45rem; }
+  .limits li { margin-bottom: 0.3rem; }
+  .fig-card .card-title { font-size: 0.95rem; }
+  .verdict { font-size: 0.86rem; }
+  .lesson { font-size: 1.12rem; margin-top: 0.6rem; }
+}

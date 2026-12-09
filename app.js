@@ -1158,8 +1158,8 @@
             "On this Pi 4 the same memory fix, set in advance, passed (" + P.pfRbMean + "% off), but on speeds " +
             "already known, and here the two memory tests are close, so it tells them apart only weakly.";
         }
-        return "Checked after the runs, two tests measured the wrong thing: one also writes to memory, while tokens " +
-          "only need reads; the other timed code the Pi 5 mostly does not run. With matching tests and nothing else " +
+        return "Checked after the runs, two tests measured the wrong thing: one also writes to memory, but tokens " +
+          "only need reads; the other timed code the native build mostly skips. With matching tests and nothing else " +
           "changed, the model is off by " + P.fvPhBothAll + "% on average.";
       }
     }
@@ -1389,18 +1389,65 @@
     document.addEventListener("keydown", (event) => {
       if (event.target instanceof Element && event.target.matches("input, textarea, select")) return;
       if (event.metaKey || event.ctrlKey || event.altKey) return;
-      // Keys only move through the tour, as on a slide deck; a presentation clicker sends PageDown/PageUp or the
-      // arrows. No key changes a setting.
+      // Keys move through the page as through a slide deck; a presentation clicker sends PageDown/PageUp or the
+      // arrows. On the machine they step through the tour, and after its last step they go on to the sections
+      // below, one section per press. No key changes a setting.
       const key = event.key;
-      if (!anim.inView) return;
-      if (key === "PageDown" || key === "ArrowRight" || key === "n" || key === "N") {
-        event.preventDefault();
-        nextStep();
-      } else if (key === "PageUp" || key === "ArrowLeft" || key === "p" || key === "P") {
-        event.preventDefault();
-        prevStep();
-      }
+      const forward = key === "PageDown" || key === "ArrowRight" || key === "n" || key === "N";
+      const back = key === "PageUp" || key === "ArrowLeft" || key === "p" || key === "P";
+      if (!forward && !back) return;
+      const handled = anim.inView ? keyOnMachine(forward) : keyBelow(forward);
+      if (handled) event.preventDefault();
     });
+  }
+
+  function keyOnMachine(forward) {
+    if (forward && tour.index < STEPS.length - 1) nextStep();
+    else if (forward) return goSection(1);
+    else if (tour.index > 0) prevStep();
+    else return false;
+    return true;
+  }
+
+  // Below the machine: the section whose top has passed a line a third of the way down the screen is the one on
+  // show. Forward shows the rest of it first if the screen is too short for all of it, then the next section; back
+  // returns to its top first, then the previous section. Section 0 is the machine itself. Past the last section
+  // the key does nothing.
+  function sectionList() {
+    return [$("machine")].concat(Array.from(document.querySelectorAll(".chapter")));
+  }
+
+  function keyBelow(forward) {
+    const list = sectionList();
+    const line = window.innerHeight / 3;
+    let current = 0;
+    list.forEach((node, i) => {
+      if (node.getBoundingClientRect().top <= line) current = i;
+    });
+    const node = list[current];
+    if (forward) {
+      const bottom = Math.max(...Array.from(node.children).map((child) => child.getBoundingClientRect().bottom));
+      const rest = bottom - window.innerHeight;
+      if (rest > 4) {
+        window.scrollBy({ top: rest + 16, behavior: scrollMode() });
+        return true;
+      }
+      goSection(current + 1);
+      return true;
+    }
+    if (node.getBoundingClientRect().top < -4) return goSection(current);
+    return goSection(current - 1);
+  }
+
+  function scrollMode() {
+    return reduceMotion.matches ? "auto" : "smooth";
+  }
+
+  function goSection(index) {
+    const target = sectionList()[index];
+    if (!target) return false;
+    target.scrollIntoView({ behavior: scrollMode(), block: "start" });
+    return true;
   }
 
   function load(name) {

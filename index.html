@@ -16,9 +16,15 @@
     <nav class="jumps" aria-label="Sections">
       <a href="#machine">Machine</a>
       <a href="#walls">Walls</a>
+      <a href="#miss">Why it missed</a>
+      <a href="#idle">Idle compute</a>
+      <a href="#summary">Summary</a>
     </nav>
   </header>
 
+  <main>
+  <!-- The dock stays on screen only while the machine and the walls do: the sections below do not use it. -->
+  <div class="instrument">
   <div class="dock" role="toolbar" aria-label="Board and clock">
     <div class="dock-group">
       <span class="dock-label" id="lbl-board">Board</span>
@@ -50,7 +56,6 @@
     </label>
   </div>
 
-  <main>
     <section class="machine" id="machine" aria-labelledby="machine-title">
       <div class="machine-head">
         <p class="kicker" id="hero-kicker">The machine · Raspberry Pi 4 · Qwen3-1.7B · llama.cpp</p>
@@ -116,7 +121,90 @@
         </details>
       </div>
     </section>
+  </div>
 
+    <!-- Three closing sections, written from the paper (the Overleaf PDF of 2026-12-09). The figures are cut from
+         that PDF unchanged; every number in the text is printed there. Paper sections: V-D2, V-D3 (Pi 5 evidence);
+         V-B8 to V-B10, Table III (idle compute); V-C, V-D4 to V-D6, VI, VII (summary). -->
+    <section class="chapter" id="miss" aria-labelledby="miss-title">
+      <p class="kicker">Why the Pi 5 prediction missed · Pi 5 · checked after the runs</p>
+      <h2 id="miss-title">Two tests measured the wrong thing</h2>
+      <p class="chapter-lede">The model's form carried over to the Pi 5, but its two inputs, measured as on the Pi 4, did not: the memory test and the kernel test do not measure what decoding uses on the Pi 5's cores. Predictions that do not rest on the two walls held: KV-cache decoding, which takes its weight time from measured decoding, was off by 3.3% on average.</p>
+      <div class="evidence">
+        <figure class="fig-card">
+          <h3 class="card-title">The memory test also writes; decoding only reads <span class="tag post">exploratory</span></h3>
+          <p>All four STREAM kernels write, while decoding only reads its weights. At 2.4 GHz, the bandwidth of a test that only reads falls only from 14.14 to 12.76 GB/s from one to four threads, while STREAM Triad falls from 12.06 to 7.42. Decoding's weight stream follows the read curve.</p>
+          <img src="figures/fig8-pi5-bandwidth.png" width="1253" height="893" loading="lazy" alt="Line chart for the Pi 5 at 2.4 GHz: bandwidth in GB/s against one to four threads. The read-only line is on top, falling from 14.14 to 12.76 GB/s. Write-only, copy and STREAM Triad are lower, and STREAM Triad falls furthest, from 12.06 to 7.42 GB/s. Decoding's weight stream, for 4-bit and for 8-bit, follows the read-only line.">
+          <figcaption class="fine">Fig. 8 of the paper. Pi 5, measured (exploratory), 2.4 GHz: bandwidth by access pattern against threads, with decoding's weight-streaming rate. Q4_0 is the 4-bit format, Q8_0 the 8-bit.</figcaption>
+        </figure>
+        <figure class="fig-card">
+          <h3 class="card-title">The kernel test timed code the native build mostly does not run <span class="tag post">exploratory</span></h3>
+          <p>With one thread, native 4-bit decoding streams 11.19 GB/s of weights, more than twice the 5.12 GB/s of the kernel the test timed. On a core with a dot-product instruction for 8-bit integers (SDOT), the native build of llama.cpp repacks most weights at load time and runs other kernels; timed directly, these reach 12.16 GB/s (4-bit) and 26.35 GB/s (8-bit). The Pi 4, and the Pi 5 builds without SDOT, repack nothing, so there the test timed the right kernel.</p>
+          <img src="figures/fig9-pi5-kernels.png" width="1265" height="649" loading="lazy" alt="Bar chart for the Pi 5, one thread at 2.4 GHz, in GB/s of weights. 4-bit: plain kernel 5.1, repacked kernel 12.2, decoding measured 11.2. 8-bit: plain kernel 12.2, repacked kernel 26.3, decoding measured 12.8.">
+          <figcaption class="fine">Fig. 9 of the paper. Pi 5, measured (exploratory), one thread, 2.4 GHz: plain kernel, repacked kernel and measured decoding.</figcaption>
+        </figure>
+      </div>
+      <p class="verdict"><span class="tag post">post hoc</span> With the read-only test as the memory wall and the kernels the build actually runs as the CPU wall, and nothing refitted, the model fits all 56 Pi 5 decoding cells within 2.6% on average (largest 10.3%), against 38.3% as registered; the read-only test alone brings it to 6.4%. This fix was chosen after seeing the Pi 5 data, so it is not a prediction.</p>
+    </section>
+
+    <section class="chapter" id="idle" aria-labelledby="idle-title">
+      <p class="kicker">Using idle compute · Pi 4 · batching and speculative decoding</p>
+      <h2 id="idle-title">Putting idle compute to work</h2>
+      <p class="chapter-lede">Batching and speculative decoding turn idle compute into throughput. Both were measured on the Pi 4: batching up to 4.2× and speculative decoding up to 1.72×, with the wins predicted in advance.</p>
+      <div class="evidence wide-first">
+        <figure class="fig-card">
+          <h3 class="card-title">Batching: one read of the weights, several tokens <span class="tag">measured + modelled</span></h3>
+          <p>Processing k tokens per pass over the weights raises throughput at 1.8 GHz by 4.2× (8-bit) and 2.3× (4-bit) at k = 32 over k = 1. The model, extended to batches and not refitted to these data, predicts these curves with 4.2% mean error.</p>
+          <img src="figures/fig5-batching.png" width="2087" height="983" loading="lazy" alt="Three line charts for the Pi 4, at 0.6, 1.0 and 1.8 GHz: tokens per second against tokens per weight pass k, from 1 to 32, for 4-bit and 8-bit, with the model dashed. Throughput rises with k at every clock, most at 1.8 GHz, and 8-bit moves ahead of 4-bit from about k = 6, 8 and 16 at 0.6, 1.0 and 1.8 GHz respectively.">
+          <figcaption class="fine">Fig. 5 of the paper. Pi 4, measured and modelled: throughput against tokens per weight pass k at three clocks. Dashed: the model, not refitted to these data. Q4_0 is the 4-bit format, Q8_0 the 8-bit.</figcaption>
+        </figure>
+        <article class="fig-card">
+          <h3 class="card-title">Speculative decoding: draft, then check <span class="tag">measured + modelled</span></h3>
+          <p>A draft model proposes tokens, and the target model checks them in one pass. With greedy sampling the output is the same as decoding with the target alone, and a rejected draft only wastes computation. 80 of 80 outputs were identical to plain greedy decoding.</p>
+          <p>The largest speed-up is 1.72× (8-bit target, 4-bit draft).</p>
+          <p>The model's break-even rule (speculation pays if the share of draft tokens accepted is above a predicted threshold) classified 38 of 40 configurations correctly.</p>
+          <p><span class="tag">pre-registered</span> For the 4-bit draft of the 8-bit target, predicted before it ran, the rule was right for 10 of 10 configurations, speculation won in 8 of 10, and the predicted throughput was within 4.9% on average.</p>
+        </article>
+      </div>
+      <p class="fine chapter-note">On the Pi 5, the predictions written before the runs for batching and prefill, and for speculative decoding, were off by 33.1% and 20.5% on average (Table III of the paper).</p>
+    </section>
+
+    <section class="chapter" id="summary" aria-labelledby="summary-title">
+      <p class="kicker">What the paper finds</p>
+      <h2 id="summary-title">Summary and limitations</h2>
+      <div class="summary-grid">
+        <article class="fig-card">
+          <h3 class="card-title">Four questions, four answers</h3>
+          <ol class="answers">
+            <li><strong>Compute or memory?</strong> On the Pi 4 it depends on the setting: 4-bit decoding is limited by the CPU below about 0.97 GHz and by the RAM above it, and 8-bit is limited by the RAM throughout.</li>
+            <li><strong>Do more threads help?</strong> On the Pi 4, only up to a point: one thread nearly saturates the RAM, and two or three threads beat four.</li>
+            <li><strong>Can idle compute be used?</strong> Yes: on the Pi 4, batching (up to 4.2×) and speculative decoding (up to 1.72×), with their outcomes predicted in advance.</li>
+            <li><strong>Does the model transfer?</strong> Not as registered. On the Pi 4 it predicts held-out settings within 8.3%; on the Pi 5, with its inputs measured the same way, all 32 clock, thread and baseline predictions were too low, by 39.4% on average. The cause was in the inputs, not the form: with tests that match decoding, chosen after the runs, it fits all 56 Pi 5 decoding cells within 2.6% on average (largest 10.3%).</li>
+          </ol>
+        </article>
+        <div class="summary-side">
+          <article class="fig-card">
+            <h3 class="card-title">Limitations</h3>
+            <ul class="limits">
+              <li>One board of each kind, one model family (Qwen3), one runtime (llama.cpp) and batch size one.</li>
+              <li>The Pi 5 fix was chosen after seeing the Pi 5 data, and no pre-registered test shows that it predicts unseen data better. Its test on Qwen3-4B, held out by model size, not by board, did not pass: 7 of its 16 cells had no valid run on the 8 GB board (3.5% mean error on the other 9).</li>
+              <li>Its test on the Pi 4 passed (2.9% mean error), but on speeds already known. There the two memory tests are close, so it separates them only weakly, and it puts the best thread count at 4 and 3 (4-bit, 8-bit) against 3 and 2 measured, which the STREAM rule gets right.</li>
+              <li>The Pi 4 ran without cooling near its throttle point; every run was checked, and rejected runs are kept in the log.</li>
+            </ul>
+          </article>
+          <article class="fig-card">
+            <h3 class="card-title">Next</h3>
+            <ul class="limits">
+              <li>Test the fix on a board not used to choose it, with enough memory for the native 8-bit Qwen3-4B cells.</li>
+              <li>Split the model across two boards: does the network become the bottleneck?</li>
+              <li>Energy per token under clock and thread settings, with an external power meter.</li>
+            </ul>
+          </article>
+        </div>
+      </div>
+      <p class="lesson"><span>The lesson</span> Measure each wall with a test that does what the workload does: the same memory access pattern, and the same kernels.</p>
+      <p class="fine source-line">From the paper <cite>What Limits LLM Inference on a Raspberry Pi? Bottlenecks on the Pi 4 and a Pre-Registered Transfer Test on the Pi 5</cite>.</p>
+    </section>
   </main>
 
   <script src="app.js"></script>

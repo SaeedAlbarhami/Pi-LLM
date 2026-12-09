@@ -4,7 +4,7 @@ An interactive page for the study *What Limits LLM Inference on a Raspberry Pi? 
 
 Live page: https://saeedalbarhami.github.io/Pi-LLM/
 
-The page is static: one HTML file, one script, one stylesheet, two data files and bundled fonts. Nothing is loaded from the network. To run it locally, from this folder:
+The page is static: one HTML file, one script, one stylesheet, two data files, three figures from the paper and bundled fonts. Nothing is loaded from the network. To run it locally, from this folder:
 
 ```bash
 python3 -m http.server 8765
